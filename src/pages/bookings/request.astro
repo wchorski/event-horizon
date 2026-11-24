@@ -29,8 +29,14 @@ const usersOptions = users?.map((usr) => ({
 //     // with: { location: true },
 //   }),
 // );
+
 const locations = await Astro.locals.rls((tx) =>
-  tx.select().from(Location).orderBy(Location.name),
+//? RLS filters out private/unauthored Locations
+  tx.query.location.findMany({
+    orderBy: {
+      name: 'asc'
+    }
+  })
 );
 const locationOptions = locations?.map((loc) => ({
   value: loc.id,
@@ -48,12 +54,6 @@ const locationOptions = locations?.map((loc) => ({
     </header>
 
     <div data-layout="content" class="content">
-      <h2>debug locations</h2>
-      <ul>
-        {locations?.map((loc) => (
-          <li>{loc.name}</li>
-        ))}
-      </ul>
       <BookingRequestForm
         userOptions={usersOptions}
         locationOptions={locationOptions}

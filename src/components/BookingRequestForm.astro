@@ -1,7 +1,6 @@
 ---
 // components/BookingRequestForm.astro
 import InputField from "./form/InputField.astro";
-import SubmitButton from "./form/SubmitButton.astro";
 import type { HTMLAttributes } from "astro/types";
 import type { SelectOption } from "@ty/Form";
 import TextareaField from "./form/TextareaField.astro";
@@ -59,7 +58,6 @@ const cityOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
 
       type={"text"}
       value={timelineId}
-
     />
     <p class="ghost info">
       Optional: You may create and connect a timeline later
@@ -74,7 +72,6 @@ const cityOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
 
       type={"datetime-local"}
       value={start ? `${start}T00:00` : null}
-  
     />
     <InputField
       formId={formId}
@@ -82,15 +79,14 @@ const cityOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
 
       type={"datetime-local"}
       value={end ? `${end}T00:00` : null}
-  
     />
-    <TextareaField {formId} name={"notes"}  />
+    <TextareaField {formId} name={"notes"} />
   </fieldset>
 
   <fieldset>
     <legend>Select Location</legend>
     <SearchSelectAsync
-    {formId}
+      {formId}
       endpoint="/partials/locations/search"
       searchName="search.locations"
       model="locations"
@@ -101,40 +97,28 @@ const cityOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
       minChars={2}
       debounce={300}
     />
-  </fieldset>
-  <fieldset>
+
     <details>
       <summary>Or add a new location</summary>
       <div class="grid gap-s" id="new-location-fields">
-        <InputField
-          formId={formId}
-          name={"location.name"}
-          type={"text"}
-        />
+        <InputField formId={formId} name={"location.name"} type={"text"} />
         <InputField
           formId={formId}
           name={"location.address"}
-  
+
           type={"text"}
-     
         />
         <InputField
           {formId}
           name={"location.city"}
-      
+
           type={"text"}
-      
         />
-        <InputField
-          {formId}
-          name={"location.state"}
-          type={"text"}
-   
-        />
+        <InputField {formId} name={"location.state"} type={"text"} />
         <InputField
           {formId}
           name={"location.zip"}
-       
+
           type={"text"}
         />
         <InputField
@@ -147,62 +131,14 @@ const cityOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
     </details>
   </fieldset>
   <fieldset>
-    <legend>Connect a User</legend>
-    <p>search combobox not yet supported</p>
-    <!-- <SearchSelectAsync
+    <legend>invite clients by email</legend>
+    <TextareaField
       {formId}
-      endpoint="/partials/users/search"
-      searchName="search.users"
-      model="users"
-      isCreate={true}
-      name={"client_id"}
-      label="Search by name or email"
-      minChars={2}
-      debounce={300}
-    /> -->
-  </fieldset>
-  <fieldset>
-    <details>
-      <summary>Or invite users by email</summary>
-      <TextareaField 
-        {formId}
-        name="client_emails"
-        label="Client Email List"
-        rows={3}
-        placeholder="alice@example.com, bob@example.com"
-        autocomplete="off"
-      />
-      <!-- <div class="grid gap-s" id="new-user-fields">
-        <InputField
-          label="first name"
-          {formId}
-          name={"user.first_name"}
-          type={"text"}
-        />
-        <InputField
-          label="last name"
-          {formId}
-          name={"user.last_name"}
-          type={"text"}
-          
-        />
-        <InputField
-          label="email"
-          {formId}
-          name={"user.email"}
-          
-          type={"text"}
-          
-        />
-        <InputField
-          label="phone"
-          {formId}
-          name={"user.phone"}
-          
-          type={"text"}
-          
-        />
-      </div> -->
-    </details>
+      name="client_emails"
+      label="Client Email List"
+      rows={3}
+      placeholder="alice@example.com, bob@example.com"
+      autocomplete="off"
+    />
   </fieldset>
 </FormCard>

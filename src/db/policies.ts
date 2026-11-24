@@ -45,6 +45,7 @@ export const locationPolicies = (t: {
     using: sql`${t.authorUserId} = ${myself}`,
     withCheck: sql`${t.authorUserId} = ${myself}`,
   }),
+  // TODO allow members to view locations set to under an organization
   // participants can read a location through a booking, never write it
   // pgPolicy("location_participant_read", {
   //   for: "select",

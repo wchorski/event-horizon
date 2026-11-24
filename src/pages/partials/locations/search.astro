@@ -2,9 +2,13 @@
 // partials/locations/search
 import { db } from "@db/db";
 import { or, ilike, like } from "drizzle-orm";
-import { Location } from "@db/schema";
+import { location as Location } from "@db/schema";
 import { type CrudRegistryType } from "@lib/crudRegistry";
-import { BadRequestError, errorHandlingOnSubmit, ForbiddenError } from "@lib/errors";
+import {
+  BadRequestError,
+  errorHandlingOnSubmit,
+  ForbiddenError,
+} from "@lib/errors";
 import type { LocationSelect } from "@ty/Schema";
 import { tableConfigs } from "@lib/tableConfigs";
 import RowView from "@components/tables/RowView.astro";
@@ -12,22 +16,18 @@ import { handleQueryResult } from "@lib/handleQueryResult";
 import { auth } from "@lib/auth";
 
 const { user, organization } = Astro.locals;
-if (!user) return new Response('must be logged in', { status: 401 });
-if (!organization) return new Response('must be apart of an organization', { status: 401 });
+// if (!user) return new Response('must be logged in', { status: 401 });
+// // if (!organization) return new Response('must be apart of an organization', { status: 401 });
 
-const { success: canReadLocations } = await auth.api.hasPermission({
-  headers: Astro.request.headers,
-  body: {
-    organizationId: organization.id, // be explicit rather than relying on the "active" org
-    permissions: { location: ["read"] },
-  },
-});
+// // const { success: canReadLocations } = await auth.api.hasPermission({
+// //   headers: Astro.request.headers,
+// //   body: {
+// //     organizationId: organization.id, // be explicit rather than relying on the "active" org
+// //     permissions: { location: ["read"] },
+// //   },
+// // });
 
-
-if(!canReadLocations) return new Response('not allowed to read/view locations', { status: 401 });
-
-// TODO
-console.log('🐸🐸🐸🐸🐸🐸 Only allow users apart of an organization create and search for locations');
+// // if(!canReadLocations) return new Response('not allowed to read/view locations', { status: 401 });
 
 let locations: LocationSelect[] | null | undefined = null;
 let error = null;
@@ -49,31 +49,31 @@ if (Astro.request.method === "POST") {
     const url = new URL(Astro.request.url);
     const page = Number(url.searchParams.get("page") ?? 1);
 
-    // if (!searchQuery) throw new BadRequestError("search query is blank");
-
     const digitsOnly = searchQuery?.replace(/\D/g, "");
 
     if (!searchQuery) throw new BadRequestError("search query was not formed");
 
-    const conditions = [
-      ilike(Location.name, `%${searchQuery}%`),
-      ilike(Location.address, `%${searchQuery}%`),
-      ilike(Location.city, `%${searchQuery}%`),
-      ilike(Location.state, `%${searchQuery}%`),
-      // ilike(Location.zip, `%${searchQuery}%`),
-      // ilike(Location.timezone, `%${searchQuery}%`),
-      ilike(Location.excerpt, `%${searchQuery}%`),
-    ];
-
-    if (digitsOnly && digitsOnly.length >= 3) {
-      conditions.push(like(Location.zip, `%${digitsOnly}%`));
-    }
-
-    locations = await db
-      .select()
-      .from(Location)
-      .where(or(...conditions))
-      .limit(10);
+    locations = await Astro.locals.rls((tx) =>
+      //? RLS filters out private/unauthored Locations
+      tx.query.location.findMany({
+        orderBy: {
+          name: "asc",
+        },
+        where: {
+          OR: [
+            { name: { ilike: `%${searchQuery}%` } },
+            { address: { ilike: `%${searchQuery}%` } },
+            { city: { ilike: `%${searchQuery}%` } },
+            { state: { ilike: `%${searchQuery}%` } },
+            { excerpt: { ilike: `%${searchQuery}%` } },
+            ...(digitsOnly && digitsOnly.length >= 3
+              ? [{ zip: { like: `%${digitsOnly}%` } }]
+              : []),
+          ],
+        },
+        limit: 10,
+      }),
+    );
   } catch (e) {
     const { err, status } = errorHandlingOnSubmit(e);
     Astro.response.status = status;
@@ -102,30 +102,28 @@ const result = handleQueryResult<LocationSelect>({
 });
 ---
 
-{
-  locations && locations.length > 0 ? (
-    partialType === "select-options" ? (
-      locations.map(({ id, name, address, city, state }) => (
-        <li class="ss-option" role="option" data-value={id}>
-          <div class="ss-option-body">
-            <div class="ss-avatar pill">📍</div>
-            <div>
-              <div class="ss-primary">{name}</div>
-              <div class="ss-secondary">{`${address}, ${city} ${state}`}</div>
-            </div>
+{locations && locations.length > 0 ? (
+  partialType === "select-options" ? (
+    locations.map(({ id, name, address, city, state }) => (
+      <li class="ss-option" role="option" data-value={id}>
+        <div class="ss-option-body">
+          <div class="ss-avatar pill">📍</div>
+          <div>
+            <div class="ss-primary">{name}</div>
+            <div class="ss-secondary">{`${address}, ${city} ${state}`}</div>
           </div>
-        </li>
-      ))
-    ) : partialType === "table-row" ? (
-      locations.map((entity) => <RowView row={entity} {...ctx} />)
-    ) : (
-      <p class="error">partial type not supported</p>
-    )
+        </div>
+      </li>
+    ))
+  ) : partialType === "table-row" ? (
+    locations.map((entity) => <RowView row={entity} {...ctx} />)
   ) : (
-    <tr>
-      <td colspan="100%" class="callout">
-        no {ctx.crud} found
-      </td>
-    </tr>
+    <p class="error">partial type not supported</p>
   )
-}
+) : (
+  <tr>
+    <td colspan="100%" class="callout">
+      no {ctx.crud} found
+    </td>
+  </tr>
+)}

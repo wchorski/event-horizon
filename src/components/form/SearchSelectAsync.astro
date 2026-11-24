@@ -48,11 +48,11 @@ import { fieldErrorId, fieldId } from "@lib/fieldIds";
 import type { HTMLAttributes } from "astro/types";
 
 type Props = {
-  formId:string;
-  name:string,
+  formId: string;
+  name: string;
   idSuffix?: string;
   endpoint: string; // htmx POST target, e.g. "/partials/users/search"
-  model: string,
+  model: string;
   searchName?: string; // form field name htmx sends, default "search"
   minChars?: number;
   debounce?: number; // ms
@@ -60,7 +60,7 @@ type Props = {
   value?: string | number; // pre-selected id
   preloadInput?: string; // display text to show for the pre-selected value
   error?: string;
-  isCreate?:boolean
+  isCreate?: boolean;
 } & Omit<HTMLAttributes<"input">, "value" | "type">;
 
 const {
@@ -93,8 +93,12 @@ const errorId = fieldErrorId(formId, idSuffix ? `${name}-${idSuffix}` : name);
   data-min-chars={minChars}
 >
   <div class="ss-label-row">
-    <label class="ss-label" for={`${id}-input`}>{label}</label>
-    <span class="ss-badge" id={`${id}-badge`}>type to search</span>
+    <label class="ss-label" for={`${id}-input`}>
+      {label}
+    </label>
+    <span class="ss-badge" id={`${id}-badge`}>
+      type to search
+    </span>
   </div>
 
   <div class="ss-combobox" id={`${id}-combobox`}>
@@ -117,8 +121,8 @@ const errorId = fieldErrorId(formId, idSuffix ? `${name}-${idSuffix}` : name);
         viewBox="0 0 24 24"
         aria-hidden="true"
       >
-        <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"
-        ></path>
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.35-4.35"></path>
       </svg>
       <svg
         class="ss-icon ss-spinner"
@@ -130,9 +134,7 @@ const errorId = fieldErrorId(formId, idSuffix ? `${name}-${idSuffix}` : name);
         stroke-width="2.5"
         aria-hidden="true"
       >
-        <path
-          d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
-        ></path>
+        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
       </svg>
 
       <input
@@ -205,8 +207,8 @@ const errorId = fieldErrorId(formId, idSuffix ? `${name}-${idSuffix}` : name);
     </div>
 
     <small id={errorId} class="field-error" aria-live="polite">
-        {error}
-      </small>
+      {error}
+    </small>
   </div>
 
   <template data-tpl="option">
@@ -328,8 +330,7 @@ const errorId = fieldErrorId(formId, idSuffix ? `${name}-${idSuffix}` : name);
     --accent: var(--c-accent);
     --accent-soft: rgba(91, 84, 240, 0.13);
     --accent-glow: rgba(91, 84, 240, 0.25);
-    --accent-soft: var(--c-primary)
-    --warn: #e8a030;
+    --accent-soft: var(--c-primary) --warn: #e8a030;
     --mono: "DM Mono", "Fira Mono", ui-monospace, monospace;
     --sans: "DM Sans", system-ui, sans-serif;
     --r: 10px;

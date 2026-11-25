@@ -1,180 +1,149 @@
-<!-- TODO use better-auth api -->
-<!-- ---
-// partials/bookings/[id].astro
-import { crud, type CrudRegistryType } from "@lib/crudRegistry";
-import {
-  BadRequestError,
-  errorHandlingOnSubmit,
-  ForbiddenError,
-  NotFoundError,
-} from "@lib/errors";
-import { bookingConfigRequired } from "@lib/tableConfigs";
-import type { BookingSelect, UserSelect } from "@ty/Schema";
-import type { ZodError } from "astro/zod";
-import FieldErrors from "@components/mgmt/FieldErrors.partial.astro";
-import FormSuccess from "@components/mgmt/FormSuccess.partial.astro";
-import TopLevelError from "@components/mgmt/TopLevelError.partial.astro";
-import { Booking } from "@db/schema";
-import { db } from "@db/db";
-import { eq } from "drizzle-orm";
-import { validate } from "@lib/validate";
-import type { session } from "../../../../../auth-schema";
-type ZodErrorFlattened = ReturnType<ZodError<UserSelect>["flatten"]>;
-interface Params {
-  id: string | undefined;
-}
+---
+// pages/partials/bookings/:id
+import { validateBookingUpdate } from "@lib/validate";
+import FieldErrors from "@components/form/FieldErrors.astro";
+import FormMessage from "@components/form/FormMessage.astro";
+import { useForm } from "@lib/useForm";
+import { updateBooking, resolveClientLinks } from "@lib/crud/bookingHelpers";
+import { unflatten } from "@lib/formParsing";
+
+export const partial = true;
+
+const method = Astro.request.method;
+if (method !== "PATCH")
+  return new Response(null, { status: 405, headers: { Allow: "PATCH" } });
+
 const { id } = Astro.params;
-if (!id) throw new BadRequestError("course ID missing in request");
-let booking: BookingSelect | null | undefined = null;
-let error: string | ReturnType<ZodError["flatten"]> | null = null;
+if (!id) return new Response("Bad Request", { status: 400 });
+
 const { user } = Astro.locals;
-if (!user) return new Response(null, { status: 401 });
-if (user.role !== "admin")
-  throw new ForbiddenError(
-    "use better-auth api for user creation and management",
-  );
-const locations = await crud.locations.readMany(session);
-const users = await crud.users.readMany(session);
-const config = bookingConfigRequired(locations, users);
+if (!user || user.banned)
+  return new Response("must have an account and be logged in to use bookings", {
+    status: 401,
+  });
 
-const ctx = {
-  crud: "bookings" as CrudRegistryType,
-  config,
-  endpoint: "/bookings",
-  headers: Object.keys(config),
-};
+const formId = Astro.request.headers.get("HX-Trigger");
+// avoids junk from client
+if (!formId || !/^[\w-]+$/.test(formId))
+  return new Response("Bad request", { status: 400 });
+const formData = await Astro.request.formData();
+const unflat = unflatten(formData);
+// const input = {
+//   ...unflat,
+//   authorUserId: user.id,
+// };
 
-if (Astro.request.method === "GET") {
-  try {
-    const [row] = await db
-      .select()
-      .from(Booking)
-      .where(eq(Booking.id, id))
-      .limit(1);
-    if (!row) throw new NotFoundError(`Booking ${id} not found`);
-    booking = row;
-  } catch (e) {
-    const { err, status } = errorHandlingOnSubmit(e);
-    Astro.response.status = status;
-    error = err;
-  }
-}
+const outcome = await useForm(unflat, {
+  schema: validateBookingUpdate,
+  labels: {
+    id: "id",
+    start: "start",
+    end: "end",
+    status: "status",
+    locationId: "locationId",
+    clientEmails: "clientEmails",
+  },
+  successMessage: "Booking Updated",
+  constraints: {
+    // locations_org_name_unique: {
+    //   field: "location.name",
+    //   message: "Name already being used",
+    //   error:
+    //     "CREATION CONFLICT: Your organization already has a Location with this name.",
+    //   status: 409,
+    // },
+    locations_author_name_unique: {
+      field: "location.name",
+      message: "Name already being used",
+      error: "CREATION CONFLICT: You already have a Location with this name.",
+      status: 409,
+    },
+    booking_clients_booking_email_role_unique: {
+      field: "user.email",
+      message: "Email already being used",
+      error: "CREATION CONFLICT: You already have a user with email booked.",
+      status: 409,
+    },
+  },
+  run: async (validated) => {
+    const {
+      locationId,
+      location,
+      clientEmails,
+      start,
+      end,
+      notes,
+      secretNotes,
+      status,
+    } = validated;
+    console.log({ validated });
+    // const { success: canUpdateBooking } = await auth.api.hasPermission({
+    //   headers: Astro.request.headers,
+    //   body: {
+    //     // organizationId: organization.id, // be explicit rather than relying on the "active" org
+    //     permissions: { booking: ["update"] },
+    //   },
+    // });
 
-if (Astro.request.method === "PATCH") {
-  try {
-    const formData = await Astro.request.formData();
-    if (!formData) return new Response("Bad Request", { status: 400 });
+    // if (!canUpdateBooking)
+    //   throw new ForbiddenError("not allowed to update bookings");
 
-    const submitFields = Object.fromEntries(
-      [...formData.entries()].filter(([key]) => !key.startsWith("_")),
+    if (!user || user.banned)
+      throw new Error("must have an account and be logged in to use bookings");
+
+    const clients =
+      clientEmails !== undefined
+        ? await resolveClientLinks({ emails: clientEmails })
+        : undefined;
+
+    console.log({ bookingId: id });
+    const updated = await Astro.locals.rls((tx) =>
+      updateBooking(tx, id, {
+        editorUserId: user.id,
+        locationId,
+        location,
+        clients,
+        start,
+        end,
+        notes,
+        secretNotes,
+        status,
+      }),
     );
+    console.log({ updated });
+    return updated;
+  },
+});
 
-    const payload = {
-      ...submitFields,
-      id,
-    };
-
-    const validated = validate.bookingUpdate.parse(payload);
-
-    const [result] = await db
-      .update(Booking)
-      .set(validated)
-      .where(eq(Booking.id, validated.id))
-      .returning();
-    if (!result) throw new NotFoundError(`Booking ${validated.id} not found`);
-
-    booking = result;
-  } catch (e) {
-    const { err, status } = errorHandlingOnSubmit(e);
-    Astro.response.status = status;
-    error = err;
-    // console.log(JSON.stringify(err, null, 2));
-  }
+if (!outcome.ok) Astro.response.status = outcome.state.status ?? 422;
+if (outcome.ok) {
+  return new Response(null, {
+    status: 200,
+    headers: {
+      "HX-Redirect": `/bookings/${outcome.data.id}/?msg=${encodeURIComponent("Booking request has been updated")}`,
+    },
+  });
 }
 
-if (Astro.request.method === "DELETE") {
-  try {
-    const [deleted] = await db
-      .delete(Booking)
-      .where(eq(Booking.id, id))
-      .returning();
-    if (!deleted) throw new NotFoundError(`Booking ${id} not found`);
-    booking = deleted;
-  } catch (e) {
-    const { err, status } = errorHandlingOnSubmit(e);
-    Astro.response.status = status;
-    error = err;
-  }
-}
-
-enum PartialType {
-  TableRow = "table-row",
-  SinglePage = "single-page",
-}
-
-const partialType = Astro.request.headers.get("X-Partial-Type") as
-  PartialType | undefined;
-if (!partialType) throw new BadRequestError("X-Partial-Type header not set");
-
-type RenderResult =
-  | {
-      kind: "field-error";
-      errors: ZodErrorFlattened;
-    }
-  | {
-      kind: "top-error";
-      message: string;
-    }
-  | {
-      kind: "success";
-      booking: BookingSelect;
-      method: "GET" | "POST" | "PATCH" | "DELETE";
-    };
-
-let result: RenderResult;
-
-if (error && typeof error === "object" && "fieldErrors" in error) {
-  result = { kind: "field-error", errors: error };
-} else if (error) {
-  result = {
-    kind: "top-error",
-    message: typeof error === "string" ? error : JSON.stringify(error),
-  };
-} else if (booking) {
-  result = {
-    kind: "success",
-    booking,
-    method: Astro.request.method as any,
-  };
-} else {
-  result = {
-    kind: "top-error",
-    message: `No ${ctx.crud} data available`,
-  };
-}
+Astro.response.status = outcome.state.status ?? 422;
 ---
 
-{
-  result.kind === "field-error" ? (
-    <FieldErrors
-      id={id}
-      model={ctx.crud}
-      headers={ctx.headers}
-      errors={result.errors}
-    />
-  ) : result.kind === "top-error" ? (
-    <TopLevelError
-      id={id}
-      headers={ctx.headers}
-      crud={ctx.crud}
-      message={result.message}
-    />
-  ) : (
-    <FormSuccess
-      entity={result.booking}
-      method={result.method}
-      partialType={partialType}
-      ctx={ctx}
-    />
-  )
-} -->
+{outcome.ok ? (
+  <>
+    <FormMessage kind="success" message={outcome.state.success}>
+      {" "}
+      <strong>{new Date(outcome.data.start).toLocaleString()}</strong>
+    </FormMessage>
+  </>
+) : (
+  <FormMessage
+    kind="error"
+    message={outcome.state.error}
+    status={outcome.state.status}
+  />
+)}
+<FieldErrors
+  {formId}
+  names={Object.keys(validateBookingUpdate.shape)}
+  errors={outcome.ok ? {} : outcome.state.fieldErrors}
+/>

@@ -1,17 +1,26 @@
 ---
-interface Props {
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"blockquote"> {
   heading?: string;
   message?: string;
   type?: "success" | "error" | "warning" | "info";
   icon?: "checkmark" | "lightbulb" | "eye";
 }
-const { heading, message, type = "plain", icon } = Astro.props;
+const {
+  heading,
+  message,
+  type = "plain",
+  icon,
+  class: className,
+} = Astro.props;
 ---
 
-<blockquote class:list={[type]}>
+<blockquote data-status={type} class:list={[type, className, "callout"]}>
   {heading ? <heading>{heading}</heading> : null}
 
   <div slot="body" data-layout="body">
     {message ? <p class="message">{message}</p> : null}
   </div>
+  <slot />
 </blockquote>

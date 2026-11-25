@@ -515,6 +515,18 @@ export const clientEmails = z
     return emails; // string[]
   });
 
+export const validateBookingUpdate = z.object({
+  start: datetimeLocalToDate,
+    end: datetimeLocalToDate,
+    notes: z.string().optional(),
+    secretNotes: z.string().optional(),
+    status: z.enum(BOOKING_STATUSES),
+    clientEmails: clientEmails,
+    locationId: uuidv7OrNullFromForm,
+    location: optionalLocation,
+    timelineId: uuidv7OrNullFromForm,
+})
+
 export const validateBookingRequest = z
   .object({
     start: datetimeLocalToDate,
@@ -522,50 +534,50 @@ export const validateBookingRequest = z
     notes: z.string().optional(),
     // status: z.enum(BOOKING_STATUSES),
     authorUserId: z.uuidv7(),
-    client_id: uuidv7OrNullFromForm,
-    client_emails: clientEmails,
+    // clientId: uuidv7OrNullFromForm,
+    clientEmails: clientEmails,
     user: optionalUser,
-    location_id: uuidv7OrNullFromForm,
-    timeline_id: uuidv7OrNullFromForm,
+    locationId: uuidv7OrNullFromForm,
+    timelineId: uuidv7OrNullFromForm,
     location: optionalLocation,
   })
   .superRefine((data, ctx) => {
-    if (!data.location_id && !data.location) {
+    if (!data.locationId && !data.location) {
       ctx.addIssue({
         code: "custom",
-        path: ["location_id"],
+        path: ["locationId"],
         message: "An existing location or new location is required",
       });
     }
 
-    if (data.location_id && data.location) {
+    if (data.locationId && data.location) {
       ctx.addIssue({
         code: "custom",
-        path: ["location_id"],
+        path: ["locationId"],
         message: "Choose either an existing location or create a new location",
       });
     }
 
-    if (!data.client_id && !data.user) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["client_id"],
-        message: "An existing client or new user is required",
-      });
-    }
+    // if (!data.clientId && !data.user) {
+    //   ctx.addIssue({
+    //     code: "custom",
+    //     path: ["clientId"],
+    //     message: "An existing client or new user is required",
+    //   });
+    // }
 
-    if (data.client_id && data.user) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["client_id"],
-        message: "Choose either an existing client or create a new user",
-      });
-    }
+    // if (data.clientId && data.user) {
+    //   ctx.addIssue({
+    //     code: "custom",
+    //     path: ["clientId"],
+    //     message: "Choose either an existing client or create a new user",
+    //   });
+    // }
 
     if (data.end < data.start) {
       ctx.addIssue({
         code: "custom",
-        // path: ["end"],
+        path: ["end"],
         message: "End time must be after start time",
       });
     }

@@ -1,5 +1,5 @@
 Event hosting platform (tickets, planning, upcoming/past promotion)
-
+## Development and Production instructions
 <details>
   <summary>⚙️ DEV Environment</summary>
 
@@ -192,8 +192,18 @@ SET email_verified = true
 WHERE email = 'will@tawtaw.site';
 ```
 
+### Postgres RLS
+Row level security is the best place to start when you want to restrict access to certain data. use the `db/policies.ts` to filter in/out at the database level. 
+
 ## HTMX Tips
 - https://htmx.org/attributes/hx-on/
+
+## Policies vs Access Control vs Permissions
+There are 3 levels to data allowence
+
+- `db/policies.ts` - RLS at the database level - great for "this data should never/only be allowed to be processed under these conditions"
+- `lib/auth/accessControl.ts` - app level access. better-auth's way of allowing a user with a 'has' or 'can' prefix
+- `lib/auth/permission.ts` - works alongside `accessControl.ts` for wrapped meta permissions such as "author of item", "admin of organization" etc
 
 </details>
 
@@ -277,6 +287,7 @@ pnpm dlx auth@latest create-admin --email admin@example.com --name "Admin" --rol
 ## booking app
 
 #todo
+- [ ] send email when booking is created: both to user or non-user is invited
 - [ ] steps. update number in real time (upon create and delete)
 - [ ] timeline: drag timerange swap is a little goofy if targeting below row (but that dragged row is already the next one in line)
 - [ ] timeline: when moment is deleted, delete all steps from idb

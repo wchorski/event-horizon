@@ -37,6 +37,7 @@ interface ImportMeta {
 }
 
 /// <reference path="../.astro/types.d.ts" />
+import { Tx } from "@db/with-user";
 import type { auth } from "../src/lib/auth";
 import type { OrganizationSelect, MemberSelect } from "@ty/Schema";
 export type SessionUser = typeof auth.$Infer.Session.user;
@@ -58,7 +59,7 @@ declare global {
   namespace App {
     interface Locals {
       user: typeof auth.$Infer.Session.user | null;
-      rls: <T>(fn: (tx: import("@db/with-user").Tx) => Promise<T>) => Promise<T>;
+      rls: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
       session: typeof auth.$Infer.Session.session | null;
       organization: NonNullable<SessionOrganization> | null;
       member: NonNullable<SessionMember> | null;

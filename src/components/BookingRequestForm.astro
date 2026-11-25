@@ -54,8 +54,7 @@ const cityOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
     <legend>Connect Timeline by ID</legend>
     <InputField
       formId={formId}
-      name={"timeline_id"}
-
+      name={"timelineId"}
       type={"text"}
       value={timelineId}
     />
@@ -69,14 +68,12 @@ const cityOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
     <InputField
       formId={formId}
       name={"start"}
-
       type={"datetime-local"}
       value={start ? `${start}T00:00` : null}
     />
     <InputField
       formId={formId}
       name={"end"}
-
       type={"datetime-local"}
       value={end ? `${end}T00:00` : null}
     />
@@ -91,7 +88,7 @@ const cityOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
       searchName="search.locations"
       model="locations"
       isCreate={true}
-      name={"location_id"}
+      name={"locationId"}
       id={"location-search"}
       label="Search by venu name or street address"
       minChars={2}
@@ -105,20 +102,17 @@ const cityOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
         <InputField
           formId={formId}
           name={"location.address"}
-
           type={"text"}
         />
         <InputField
           {formId}
           name={"location.city"}
-
           type={"text"}
         />
         <InputField {formId} name={"location.state"} type={"text"} />
         <InputField
           {formId}
           name={"location.zip"}
-
           type={"text"}
         />
         <InputField
@@ -134,7 +128,7 @@ const cityOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
     <legend>invite clients by email</legend>
     <TextareaField
       {formId}
-      name="client_emails"
+      name="clientEmails"
       label="Client Email List"
       rows={3}
       placeholder="alice@example.com, bob@example.com"

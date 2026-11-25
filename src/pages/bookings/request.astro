@@ -1,9 +1,6 @@
 ---
 import CommonPageLayout from "@layouts/CommonPageLayout.astro";
 import BookingRequestForm from "@components/BookingRequestForm.astro";
-import { getLocationsPage } from "@lib/getLocationsPage";
-import { getUsersPage } from "@lib/getUsersPage";
-import { location as Location } from "@db/schema";
 
 const { user: author } = Astro.locals;
 const returnTo = Astro.url.pathname + Astro.url.search;
@@ -16,12 +13,6 @@ if (!author) {
 
 const timelineId = Astro.url.searchParams.get("timelineId");
 const start = Astro.url.searchParams.get("start");
-
-const { users } = await getUsersPage({ page: 1, perPage: 200 });
-const usersOptions = users?.map((usr) => ({
-  value: usr.id,
-  label: `${usr.firstName} ${usr.lastName} <${usr.email}>`,
-}));
 // const { locations } = await getLocationsPage({ page: 1, perPage: 25 });
 // const locations = await Astro.locals.rls((tx) =>
 //   tx.query.location.findMany({
@@ -55,7 +46,6 @@ const locationOptions = locations?.map((loc) => ({
 
     <div data-layout="content" class="content">
       <BookingRequestForm
-        userOptions={usersOptions}
         locationOptions={locationOptions}
         authorUserId={author.id}
         timelineId={timelineId}

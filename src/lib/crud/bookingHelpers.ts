@@ -1,9 +1,15 @@
 // lib/bookingsHelpers.ts
 
 import { db } from "@db/db";
-import { Booking, BookingClient, Location, User } from "@db/schema";
+import {
+  booking as Booking,
+  bookingClient as BookingClient,
+  location as Location,
+} from "@db/schema";
+import { user as User } from "@db/auth-schema";
 import { BadRequestError, NotFoundError } from "@lib/errors";
-import { or, inArray } from "drizzle-orm";
+import { or, inArray, and, eq, type InferInsertModel } from "drizzle-orm";
+import type { Tx } from "@db/with-user";
 
 export async function resolveLocation(
   locationId: string | null,
@@ -23,18 +29,18 @@ export async function resolveLocation(
 const MAX_CLIENTS = 10;
 
 type ClientSources = {
-  emails?: string[];      // already validated by zod
-  user_ids?: string[];    // from the combobox
+  emails?: string[]; // already validated by zod
+  userIds?: string[]; // from the combobox
 };
 
-export type ResolvedClient = { email: string; user_id: string | null };
+export type ResolvedClient = { email: string; userId: string | null };
 
 export async function resolveClientLinks({
   emails = [],
-  user_ids = [],
+  userIds = [],
 }: ClientSources): Promise<ResolvedClient[]> {
   const normalized = [...new Set(emails.map((e) => e.trim().toLowerCase()))];
-  const ids = [...new Set(user_ids)];
+  const ids = [...new Set(userIds)];
 
   if (!normalized.length && !ids.length) return [];
 
@@ -69,13 +75,13 @@ export async function resolveClientLinks({
 
   for (const email of normalized) {
     const u = byEmail.get(email);
-    result.set(email, { email, user_id: u && linkable(u) ? u.id : null });
+    result.set(email, { email, userId: u && linkable(u) ? u.id : null });
   }
 
   for (const id of ids) {
     const u = found.find((x) => x.id === id)!;
     const email = u.email.trim().toLowerCase();
-    result.set(email, { email, user_id: linkable(u) ? u.id : null });
+    result.set(email, { email, userId: linkable(u) ? u.id : null });
   }
 
   if (result.size > MAX_CLIENTS) {
@@ -85,66 +91,177 @@ export async function resolveClientLinks({
   return [...result.values()];
 }
 
-type ClientInput = { email: string; user_id: string | null };
+type ClientInput = { email: string; userId: string | null };
 
 type CreateBookingInput = {
-  location_id: string | null;
-  location?: Omit<typeof Location.$inferInsert, "author_user_id">;
+  locationId: string | null;
+  location?: Omit<typeof Location.$inferInsert, "authorUserId">;
   clients?: ClientInput[];
   authorUserId: string;
-  client_id?: string;
+  // client_id?: string;
   start: Date;
   end: Date;
   notes?: string;
 };
 
-export async function createBooking(input: CreateBookingInput) {
-  return db.transaction(async (tx) => {
-    // 1. location
-    const location_id =
-      input.location_id ??
-      (input.location
-        ? (
-            await tx
-              .insert(Location)
-              .values({
-                ...input.location,
-                authorUserId: input.author_user_id,
-              })
-              .returning({ id: Location.id })
-          )[0]?.id
-        : undefined);
+export async function createBooking(tx: Tx, input: CreateBookingInput) {
+  // 1. location
+  const locationId =
+    input.locationId ??
+    (input.location
+      ? (
+          await tx
+            .insert(Location)
+            .values({
+              ...input.location,
+              authorUserId: input.authorUserId,
+            })
+            .returning({ id: Location.id })
+        )[0]?.id
+      : undefined);
 
-    // 2. booking
-    const [booking] = await tx
-      .insert(Booking)
-      .values({
-        start: input.start,
-        end: input.end,
-        notes: input.notes,
-        status: "REQUESTED",
-        authorUserId: input.author_user_id,
-        location_id,
-      })
-      .returning();
+  // 2. booking
+  const [booking] = await tx
+    .insert(Booking)
+    .values({
+      start: input.start,
+      end: input.end,
+      notes: input.notes,
+      status: "REQUESTED",
+      authorUserId: input.authorUserId,
+      locationId,
+    })
+    .returning();
 
-    if (!booking) throw new NotFoundError("Booking not created");
+  if (!booking) throw new NotFoundError("Booking not created");
 
-    // 3 clients (after the booking exists), deduped by normalized email
-    if (input.clients?.length) {
+  // 3. clients
+  if (input.clients?.length) {
+    await tx
+      .insert(BookingClient)
+      .values(
+        input.clients.map((c) => ({
+          bookingId: booking.id,
+          email: c.email,
+          userId: c.userId,
+          claimedAt: c.userId ? new Date() : null,
+        })),
+      )
+      .onConflictDoNothing();
+  }
+
+  return booking;
+}
+
+// What resolveClientLinks returns (adjust to match your actual return type)
+export type ClientLink = {
+  email: string;
+  userId?: string | null; // set when the email matches an existing user
+};
+
+// Location fields the caller may supply; authorUserId is set server-side
+type NewLocation = Omit<
+  InferInsertModel<typeof Location>,
+  "id" | "authorUserId" | "createdAt" | "updatedAt"
+>;
+
+type LocationChange =
+  | { locationId?: string | null; location?: never }
+  | { location?: NewLocation; locationId?: never };
+
+export type UpdateBookingInput = LocationChange &
+  Omit<
+    InferInsertModel<typeof Booking>,
+    "id" | "authorUserId" | "createdAt" | "updatedAt"
+  > & {
+    editorUserId: string;
+    clients?: ResolvedClient[]
+  };
+// export type UpdateBookingInput = LocationChange & {
+//   editorUserId: string;
+//   start?: Date;
+//   end?: Date;
+//   notes?: string | null;
+//   secretNotes?: string | null;
+//   clients?: ClientLink[];
+// };
+export async function updateBooking(
+  tx: Tx,
+  id: string,
+  input: UpdateBookingInput,
+) {
+  // 1. location: insert a new one rather than mutating a shared row
+  let locationId = input.locationId;
+  if (locationId === undefined && input.location) {
+    const [loc] = await tx
+      .insert(Location)
+      .values({ ...input.location, authorUserId: input.editorUserId })
+      .returning({ id: Location.id });
+    locationId = loc.id;
+  }
+
+  // 2. booking: undefined fields are skipped by drizzle
+  const patch = {
+    start: input.start,
+    end: input.end,
+    notes: input.notes,
+    secretNotes: input.secretNotes,
+    locationId,
+    status: input.status,
+  };
+  const hasChanges = Object.values(patch).some((v) => v !== undefined);
+
+  console.log({ updateBooking_id: id });
+  console.log({ patch });
+  const [booking] = hasChanges
+    ? await tx.update(Booking).set(patch).where(eq(Booking.id, id)).returning()
+    : await tx.select().from(Booking).where(eq(Booking.id, id));
+  console.log({ booking });
+  if (!booking) throw new NotFoundError("Booking not found");
+
+  // 3. clients: undefined = leave alone, [] = remove all
+  if (input.clients !== undefined) {
+    //? zod validation normalizes email strings
+    // const norm = (e: string) => e.trim().toLowerCase();
+
+    const existing = await tx
+      .select({ email: BookingClient.email })
+      .from(BookingClient)
+      .where(eq(BookingClient.bookingId, id)); // add role filter if relevant
+
+    const existingEmails = new Set(existing.map((c) => c.email));
+    const inputEmails = new Map(input.clients.map((c) => [c.email, c]));
+
+    const toRemove = [...existingEmails].filter((e) => !inputEmails.has(e));
+    const toAdd = [...inputEmails.entries()].filter(
+      ([e]) => !existingEmails.has(e),
+    );
+
+    if (toRemove.length) {
+      await tx
+        .delete(BookingClient)
+        .where(
+          and(
+            eq(BookingClient.bookingId, id),
+            inArray(BookingClient.email, toRemove),
+          ),
+        );
+    }
+
+    if (toAdd.length) {
       await tx
         .insert(BookingClient)
         .values(
-          input.clients.map((c) => ({
-            booking_id: booking.id,
-            email: c.email,
-            user_id: c.user_id,
-            claimed_at: c.user_id ? new Date() : null,
+          toAdd.map(([email, c]) => ({
+            bookingId: id,
+            email,
+            userId: c.userId,
+            claimed_at: c.userId ? new Date() : null,
           })),
         )
-        .onConflictDoNothing();
+        .onConflictDoNothing(); // guards against races with the unique constraint
     }
+  }
 
-    return booking;
-  });
+  return booking;
 }

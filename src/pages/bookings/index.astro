@@ -2,17 +2,18 @@
 import PaginationNav from "@components/navigation/PaginationNav.astro";
 import CommonPageLayout from "@layouts/CommonPageLayout.astro";
 import { booking as Booking } from "@db/schema";
-import { getBookingsPage } from "@lib/getBookingsPage";
-import { bookingConfigRequired } from "@lib/tableConfigs";
 import TableMenu from "@components/tables/TableMenu.astro";
-import TableEditable from "@components/TableEditable.astro";
 import FilterSelect from "@components/form/FilterSelect.astro";
-import { eq } from "drizzle-orm";
 import BookingsManagementTable from "@components/tables/BookingsManagementTable.astro";
+import { db } from "@db/db";
+import { eq } from "drizzle-orm";
 const { SITE_TITLE } = import.meta.env;
 
-const {user} = Astro.locals
-if (!user || user.banned) return new Response("must have an account and be logged in to use bookings", { status: 401 });
+const { user } = Astro.locals;
+if (!user || user.banned)
+  return new Response("must have an account and be logged in to use bookings", {
+    status: 401,
+  });
 
 const page = parseInt(Astro.url.searchParams.get("page") || "1");
 
@@ -20,7 +21,6 @@ const page = parseInt(Astro.url.searchParams.get("page") || "1");
 if (page === 1 && Astro.url.searchParams.has("page")) {
   return Astro.redirect("/bookings", 301);
 }
-
 
 const params = Astro.url.searchParams;
 const rawLocation = params.get("locationId");
@@ -34,59 +34,74 @@ const locationId = rawLocation ?? undefined;
 const ALLOWED_PER_PAGE = [5, 10, 25, 50, 100];
 const DEFAULT_PER_PAGE = 25;
 
-let perPageParam = DEFAULT_PER_PAGE;
+let perPage = DEFAULT_PER_PAGE;
 const rawPerPage = params.get("perPage");
 
 if (rawPerPage !== null) {
   const n = Number(rawPerPage);
 
   if (ALLOWED_PER_PAGE.includes(n)) {
-    perPageParam = n;
+    perPage = n;
   } else {
     params.delete("perPage");
     return Astro.redirect(`${Astro.url.pathname}?${params.toString()}`);
   }
 }
 
-const result = await getBookingsPage({
-  sessionUserId: user.id,
-  page,
-  perPage: perPageParam,
-  locationId,
+// const result = await getBookingsPage({
+//   sessionUserId: user.id,
+//   page,
+//   perPage: perPageParam,
+//   locationId,
+// });
+
+const result = await Astro.locals.rls(async (tx) => {
+  const totalCount = await db.$count(
+    Booking,
+    eq(Booking.authorUserId, user.id),
+  );
+  //? filtered by RLS
+  const locations = await db.query.location.findMany({
+    orderBy: {
+      name: "desc",
+    },
+  });
+  const bookings = await tx.query.booking.findMany({
+    with: {
+      author: true,
+      clients: true,
+      location: true,
+      timeline: true,
+    },
+    orderBy: {
+      start: "desc",
+    },
+    limit: perPage,
+    offset: (page - 1) * perPage,
+  });
+  return { totalCount, bookings, locations };
 });
 
 if ("redirect" in result) {
   return Astro.redirect("/bookings");
 }
 
-const { bookings, locations, perPage, totalCount, clients, totalPages } = result;
-
-
-// const config = bookingConfigRequired(locations, clients)
-// const ctx = {
-//   crud: "bookings" as const,
-//   config,
-//   headers: Object.keys(config)
-// }
 // SEO metadata
 const canonicalUrl =
   page === 1 ? `${Astro.site}/bookings` : `${Astro.site}/bookings?page=${page}`;
 const pageTitle = page === 1 ? "Bookings" : `Bookings - Page ${page}`;
-
-// TODO check if apart of organizaiton. dynamically show s
+const { totalCount, bookings, locations } = result;
 ---
 
 <CommonPageLayout>
   <Fragment slot="head">
     <link rel="canonical" href={canonicalUrl} />
-    {
-      page > 1 && (
-        <link
-          rel="prev"
-          href={page === 2 ? `/bookings` : `/bookings?page=${page - 1}`}
-        />
-      )
-    }
+    {page > 1 && (
+      <link
+        rel="prev"
+        href={page === 2 ? `/bookings` : `/bookings?page=${page - 1}`}
+      />
+    )}
     <!-- {page < totalPages && <link rel="next" href={`/bookings?page=${page + 1}`} />} -->
     <title>{pageTitle} | {SITE_TITLE}</title>
     <!-- <meta
@@ -99,7 +114,9 @@ const pageTitle = page === 1 ? "Bookings" : `Bookings - Page ${page}`;
   <main>
     <header>
       <h1 class="etched-line">Bookings {page > 1 && ` - Page ${page}`}</h1>
-      <a class="btn" href="/bookings/request">Create A Request</a>
+      <a class="btn" href="/bookings/request">
+        Create A Request
+      </a>
     </header>
     <div data-layout="content">
       <TableMenu
@@ -120,30 +137,29 @@ const pageTitle = page === 1 ? "Bookings" : `Bookings - Page ${page}`;
           />
         </fieldset>
       </TableMenu>
-      {
-        locations.length === 0 ? (
-          <p>
-            No locations set. First create a location on the{" "}
-            <a href="/locations">locations page</a>
-          </p>
-        ) : bookings.length === 0 ? (
-          <p class="callout not-found">no bookings found</p>
-        ) : (
-          <BookingsManagementTable rows={bookings} orgSlug={'org-not-integrated-yet'} />
-        )
-      }
+      {locations.length === 0 ? (
+        <p>
+          No locations set. First create a location on the{" "}
+          <a href="/locations">locations page</a>
+        </p>
+      ) : bookings.length === 0 ? (
+        <p class="callout not-found">no bookings found</p>
+      ) : (
+        <BookingsManagementTable
+          rows={bookings}
+          orgSlug={"org-not-integrated-yet"}
+        />
+      )}
     </div>
     <footer>
-      {
-        bookings.length > 0 ? (
-          <PaginationNav
-            path="/bookings"
-            page={page}
-            perPage={perPage}
-            totalCount={totalCount}
-          />
-        ) : null
-      }
+      {bookings.length > 0 ? (
+        <PaginationNav
+          path="/bookings"
+          page={page}
+          perPage={perPage}
+          totalCount={totalCount}
+        />
+      ) : null}
     </footer>
   </main>
 </CommonPageLayout>

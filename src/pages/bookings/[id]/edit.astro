@@ -3,18 +3,13 @@ interface Params {
   id: string;
 }
 import { db } from "@db/db";
-import { Booking, Location, User } from "@db/schema";
+import { booking as Booking, location as Location } from "@db/schema";
+import { user as User } from "@db/auth-schema";
 import { eq } from "drizzle-orm";
 import BaseLayout from "@layouts/BaseLayout.astro";
 import InputField from "@components/form/InputField.astro";
-import {
-  bookingConfigRequired,
-  courseConfigRequired,
-  tableConfigs,
-} from "@lib/tableConfigs";
+import { bookingConfigRequired } from "@lib/tableConfigs";
 import type {
-  FieldConfig,
-  BaseRow,
   InputFieldSlot,
   FieldSlot,
   SearchSelectFieldSlot,
@@ -25,42 +20,110 @@ import SelectField from "@components/form/SelectField.astro";
 import TextareaField from "@components/form/TextareaField.astro";
 import { crud } from "@lib/crudRegistry";
 import PageEditorWithSidebarLayout from "@layouts/PageEditorWithSidebarLayout.astro";
-import { slugify } from "@lib/formatters";
 import SubmitButton from "@components/form/SubmitButton.astro";
 import { toDatetimeLocalValue } from "@lib/dateAndTime";
+import { prettyDateToLocale, toLocalDateTimeInput } from "@lib/formatters";
+import FormCard from "@components/form/FormCard.astro";
+import { BOOKING_STATUSES } from "@db/enums";
 
 const { id } = Astro.params;
-if (!id) throw new Error("no id found. throw 404");
-const [row] = await db
-  .select()
-  .from(Booking)
-  .where(eq(Booking.id, id))
-  .limit(1);
+if (!id) return new Response("route needs id", { status: 400 });
+const { user, organization, member } = Astro.locals;
+if (!user) {
+  return new Response("must have an account and be logged into view", {
+    status: 404,
+  });
+}
+console.log({ localsUserId: user.id });
 
-if (!row) return Astro.redirect("/404");
+const { booking, locations } = await Astro.locals.rls(async (tx) => {
+  const booking = await tx.query.booking.findFirst({
+    where: {
+      id,
+    },
+    with: {
+      clients: true,
+      author: true,
+      location: true,
+      timeline: true,
+    },
+  });
+  const locations = await tx.query.location.findMany();
+  const timeline = await tx.query.timeline.findFirst({
+    where: {
+      bookingId: id,
+    },
+  });
 
-const locations = await db.select().from(Location);
-const users = await db.select().from(User);
-const author = users.find((usr) => usr.id === row.author_user_id);
+  return { booking, locations, timeline };
+});
+// const row = await db.query.booking.findFirst({
+//   where: {
+//     id,
+//   },
+// });
+// console.log(JSON.stringify({ booking }, null, 2));
+// const [row] = await db
+//   .select()
+//   .from(Booking)
+//   .where(eq(Booking.id, id))
+//   .limit(1);
+
+// if (!row) return Astro.redirect("/404");
+if (!booking) return new Response("booking not found", { status: 404 });
 
 const { DATALIST_CITIES, DATALIST_STATES, DATALIST_TIMEZONES } = import.meta
   .env;
+const {
+  id: bookingId,
+  createdAt,
+  start,
+  end,
+  notes,
+  secretNotes,
+  status,
+  locationId,
+  location,
+  author,
+  clients,
+  timeline,
+  authorUserId,
+} = booking;
 
 // const {} = row;
 
-const config = bookingConfigRequired(locations, users);
+// const config = bookingConfigRequired(locations, users);
 
-const headers = Object.keys(config) as (keyof typeof row & string)[];
-const error = null;
-const submitUrl = `/partials/bookings/${row.id}`;
-const model = "bookings";
+// const headers = Object.keys(config) as (keyof typeof row & string)[];
+
+const locationOptions = locations.map((loc) => ({
+  label: `${loc.name} <${loc.address}>`,
+  value: loc.id,
+}));
+const statusOptions = BOOKING_STATUSES.map((status) => ({
+  label: status,
+  value: status,
+}));
+const time = {
+  start: toLocalDateTimeInput(start, location?.timezone),
+  end: toLocalDateTimeInput(end, location?.timezone),
+};
+
+const submitUrl = `/partials/bookings/${bookingId}`;
+const formId = `booking--edit-form--${bookingId}`;
+
+const isAuthor = user.id === authorUserId;
+if (!isAuthor)
+  return Astro.redirect(
+    `/bookings/${id}?msg=${encodeURIComponent("must be the author of this booking to edit")}`,
+  );
+// console.log("pages/bookings/:id/edit", { isAuthor });
+// console.log({ authorUserId: authorUserId, sessionUserId: user.id });
 ---
 
 <PageEditorWithSidebarLayout>
   <nav>
-    <a href="#" onclick="history.back(); return false;"
-      >← Return to previous page</a
-    >
+    <a onclick="history.back(); return false;">← Return to previous page</a>
   </nav>
   <main>
     <header>
@@ -68,166 +131,57 @@ const model = "bookings";
     </header>
 
     <div data-layout="content">
-      <form
-        id={`edit-form-${row.id}`}
-        class="edit-page"
-        hx-patch={submitUrl}
+      <FormCard
+        id={formId}
+        method="patch"
+        endpoint={submitUrl}
         hx-headers='{"X-Partial-Type": "single-page"}'
-        hx-target="#submit-button"
-        hx-target-error={`#top-level-error-${"bookings"}-${row.id}`}
-        hx-swap="outerHTML"
-        hx-disabled-elt="button, form"
-        hx-indicator="#submit-button"
       >
-        {
-          headers.map((key, i) => {
-            const field: FieldSlot = config[key] ?? {};
-            const resolvedValue = (() => {
-              // if config has override value
-              if (field.value != null) return field.value;
+        <InputField
+          {formId}
+          name="start"
+          value={time.start}
+          type={"datetime-local"}
+        />
+        <InputField
+          {formId}
+          name="end"
+          value={time.end}
+          type={"datetime-local"}
+        />
+        <SelectField
+          {formId}
+          name="status"
+          value={status}
+          options={statusOptions}
+        />
+        <SelectField
+          {formId}
+          name="locationId"
+          value={locationId}
+          options={locationOptions}
+        />
+        <TextareaField
+          {formId}
+          name="clientEmails"
+          value={clients.flatMap((usr) => usr.email).join(", ")}
+        />
+        <TextareaField {formId} name="notes" value={notes} />
+        <TextareaField {formId} name="secretNotes" value={secretNotes} />
 
-              switch (field.type) {
-                case "datetime-local":
-                  return row[key] != null
-                    ? toDatetimeLocalValue(row[key] as Date)
-                    : "";
-                default:
-                  return row[key] != null ? String(row[key]) : "";
-              }
-            })();
-            const fieldError =
-              error && typeof error === "object" && "fieldErrors" in error
-                ? (error as any).fieldErrors[key]?.[0]
-                : null;
-            const autofocus = i === 0;
-            const fieldErrorId = `field-error-${"users"}-${row.id}-${key}`;
-
-            switch (field.type) {
-              case "select": {
-                const {
-                  type: _,
-                  label,
-                  value: _v,
-                  options,
-                  ...inputAttrs
-                } = field as SelectFieldSlot;
-                return (
-                  <SelectField
-                    {...inputAttrs}
-                    value={resolvedValue}
-                    autofocus={autofocus}
-                    formId={`edit-form-${row.id}`}
-                    errorId={fieldErrorId}
-                    name={key}
-                    label={label}
-                    options={options}
-                  >
-                    <option slot="first-option" value={""}>
-                      -- no {label} selected --
-                    </option>
-                  </SelectField>
-                );
-              }
-
-              case "textarea": {
-                const { type: _, label: _l, value: _v, ...inputAttrs } = field;
-                return (
-                  <TextareaField
-                    {...inputAttrs}
-                    errorId={fieldErrorId}
-                    autofocus={autofocus}
-                    value={resolvedValue}
-                    name={key}
-                  />
-                );
-              }
-
-              case "searchSelect": {
-                const {
-                  type: _,
-                  label,
-                  value: _v,
-                  options,
-                  ...ssProps
-                } = field as SearchSelectFieldSlot;
-                return (
-                  <SearchSelect
-                    {...ssProps}
-                    id={`ss-row-edit-${crud}-${row.id}-${key}`}
-                    name={key}
-                    label={label ?? key}
-                    value={resolvedValue}
-                    options={options}
-                  />
-                );
-              }
-
-              case "checkbox": {
-                const {
-                  type: _,
-                  label,
-                  value: _v,
-                  checked = Boolean(row[key]),
-                  ...inputAttrs
-                } = field as InputFieldSlot;
-                return (
-                  <InputField
-                    {...inputAttrs}
-                    autofocus={autofocus}
-                    formId={`edit-form-${row.id}`}
-                    model={model}
-                    id={id}
-                    name={key}
-                    label={label}
-                    type="checkbox"
-                    checked={checked}
-                    fieldError={fieldError}
-                  />
-                );
-              }
-
-              default: {
-                const {
-                  type,
-                  label,
-                  value: _v,
-                  datalist,
-                  ...inputAttrs
-                } = field as InputFieldSlot;
-                return (
-                  <InputField
-                    {...inputAttrs}
-                    autofocus={autofocus}
-                    formId={`edit-form-${row.id}`}
-                    model={model}
-                    id={id}
-                    name={key}
-                    label={label}
-                    type={type}
-                    value={resolvedValue}
-                    fieldError={fieldError}
-                    datalist={datalist}
-                  />
-                );
-              }
-            }
-          })
-        }
-
-        <fieldset class="actions">
-          <div
-            id={`top-level-error-${"bookings"}-${row.id}`}
-            class="row-error error top-level"
-          >
-          </div>
-          <SubmitButton
-            id="submit-button"
-            class="anim-success"
-            text="Update"
-            indicatorText="Updating..."
+        <fieldset>
+          <legend>Connect Timeline by ID</legend>
+          <InputField
+            formId={formId}
+            name={"timelineId"}
+            type={"text"}
+            value={timeline?.id}
           />
+          <p class="ghost info">
+            Optional: You may create and connect a timeline later
+          </p>
         </fieldset>
-      </form>
+      </FormCard>
     </div>
 
     <aside>
@@ -236,8 +190,8 @@ const model = "bookings";
         <dl class="kv">
           <dt>Link</dt>
           <dd>
-            <a href={`/bookings/${row.id}`} target="_blank"
-              >{`/bookings/:id`}
+            <a href={`/bookings/${bookingId}`} target="_blank">
+              {`/bookings/:id`}
               <svg
                 width="20px"
                 height="20px"
@@ -253,25 +207,39 @@ const model = "bookings";
                     stroke="currentColor"
                     stroke-width="2"
                     stroke-linecap="round"
-                    stroke-linejoin="round"></path>
+                    stroke-linejoin="round"
+                  ></path>
                 </g>
-              </svg></a
-            >
+              </svg>
+            </a>
           </dd>
           <dt>Author</dt>
           <dd>
-            <a href={`/users/${author?.id}`} target="_blank"
-              >{
-                `${author?.first_name} ${author?.last_name} <${author?.email}>`
-              }</a
-            >
+            <a
+              href={`/users/${author?.id}`}
+              target="_blank"
+            >{`${author?.firstName} ${author?.lastName} <${author?.email}>`}</a>
           </dd>
 
-          <!-- <dt>Status</dt>
-          <dd>TODO: Public / Private</dd>
+          <dt>Status</dt>
+          <dd>{status}</dd>
 
           <dt>created</dt>
-          <dd>TODO: dateCreated</dd> -->
+          <dd>{prettyDateToLocale(createdAt)}</dd>
+
+          <dt>Location</dt>
+          <dd>
+            {location?.name ?? "-"}{" "}
+            {`<${location?.address}, ${location?.city}>`}
+          </dd>
+          <dt>clients</dt>
+          <dd>
+            <ul>
+              {clients.map((usr) => (
+                <li>{`${usr.firstName} ${usr.lastName} <${usr.email}>`}</li>
+              ))}
+            </ul>
+          </dd>
         </dl>
       </div>
     </aside>

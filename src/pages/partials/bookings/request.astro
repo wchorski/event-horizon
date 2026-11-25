@@ -15,7 +15,10 @@ if (method !== "POST")
   return new Response(null, { status: 405, headers: { Allow: "POST" } });
 
 const { user } = Astro.locals;
-if (!user || user.banned) return new Response("must have an account and be logged in to use bookings", { status: 401 });
+if (!user || user.banned)
+  return new Response("must have an account and be logged in to use bookings", {
+    status: 401,
+  });
 
 const formId = Astro.request.headers.get("HX-Trigger");
 // avoids junk from client
@@ -26,18 +29,23 @@ const unflat = unflatten(formData);
 const input = {
   ...unflat,
   authorUserId: user.id,
-}
+};
 
-// console.log({formData, unflat, input});
 const outcome = await useForm(input, {
   schema: validateBookingRequest,
-  labels: { start: "start", id: "id",  location_id: "location_id", client_id: "client_id"},
-  successMessage: "Booking Created",
+  labels: {
+    start: "start",
+    id: "id",
+    locationId: "locationId",
+    clientId: "clientId",
+  },
+  successMessage: "Booking requested",
   constraints: {
     locations_org_name_unique: {
       field: "location.name",
       message: "Name already being used",
-      error: "CREATION CONFLICT: Your organization already has a Location with this name.",
+      error:
+        "CREATION CONFLICT: Your organization already has a Location with this name.",
       status: 409,
     },
     locations_author_name_unique: {
@@ -53,7 +61,15 @@ const outcome = await useForm(input, {
       status: 409,
     },
   },
-  run: async ({location_id, location, client_emails, client_id, author_user_id, start, end, notes }) => {
+  run: async ({
+    locationId,
+    location,
+    clientEmails,
+    authorUserId,
+    start,
+    end,
+    notes,
+  }) => {
     // const { success: canCreateBooking } = await auth.api.hasPermission({
     //   headers: Astro.request.headers,
     //   body: {
@@ -65,41 +81,54 @@ const outcome = await useForm(input, {
     // if (!canCreateBooking)
     //   throw new ForbiddenError("not allowed to create bookings");
 
-    const clients = await resolveClientLinks({
-      emails: client_emails,
-      user_ids: client_id ? [client_id] : [],
-    });
+    if (!user || user.banned)
+      throw new Error("must have an account and be logged in to use bookings");
 
-    return createBooking({
-      location_id,
+    const clients = await resolveClientLinks({
+      emails: clientEmails,
+      //TODO needed when integrating User search
+      // userIds: clientId ? [clientId] : [],
+    });
+    
+    return await Astro.locals.rls((tx) => createBooking(tx, {
+      locationId,
       location,
       clients,
-      author_user_id,
+      authorUserId,
       start,
       end,
       notes,
-    });
+    }));
   },
 });
 
 if (!outcome.ok) Astro.response.status = outcome.state.status ?? 422;
+if (outcome.ok) {
+  return new Response(null, {
+    status: 200,
+    headers: {
+      "HX-Redirect": `/bookings/${outcome.data.id}/?msg=${encodeURIComponent("Booking request has been created")}`,
+    },
+  });
+}
+
+Astro.response.status = outcome.state.status ?? 422;
 ---
 
-{
-  outcome.ok ? (
-    <>
-      <FormMessage kind="success" message={outcome.state.success}>
-        {" "}<strong>{new Date(outcome.data.start).toLocaleString()}</strong>
-      </FormMessage>
-    </>
-  ) : (
-    <FormMessage
-      kind="error"
-      message={outcome.state.error}
-      status={outcome.state.status}
-    />
-  )
-}
+{outcome.ok ? (
+  <>
+    <FormMessage kind="success" message={outcome.state.success}>
+      {" "}
+      <strong>{new Date(outcome.data.start).toLocaleString()}</strong>
+    </FormMessage>
+  </>
+) : (
+  <FormMessage
+    kind="error"
+    message={outcome.state.error}
+    status={outcome.state.status}
+  />
+)}
 <FieldErrors
   {formId}
   names={Object.keys(validateBookingRequest.shape)}

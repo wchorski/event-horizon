@@ -317,3 +317,18 @@ export const makeUsername = (first: string, last: string) => {
 
 //   return new Date(adjusted);
 // }
+
+export function toLocalDateTimeInput(
+  date: Date,
+  timeZone?: string
+): string {
+  const instant = Temporal.Instant.from(date.toISOString());
+
+  const plainDateTime = timeZone
+    ? instant.toZonedDateTimeISO(timeZone).toPlainDateTime()
+    : instant.toZonedDateTimeISO(
+        Temporal.Now.timeZoneId()
+      ).toPlainDateTime();
+
+  return plainDateTime.toString({ smallestUnit: "minute" });
+}

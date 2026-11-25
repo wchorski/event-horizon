@@ -37,11 +37,13 @@ export const locationPolicies = (t: {
 }) => [
   admin("location_admin"),
   pgPolicy("location_read", {
-    for: "select", to: appUser,
+    for: "select",
+    to: appUser,
     using: sql`${t.private} = false or ${t.authorUserId} = ${myself}`,
   }),
   pgPolicy("location_write", {
-    for: "all", to: appUser,
+    for: "all",
+    to: appUser,
     using: sql`${t.authorUserId} = ${myself}`,
     withCheck: sql`${t.authorUserId} = ${myself}`,
   }),
@@ -65,23 +67,23 @@ export const bookingPolicies = (t: {
     for: "all",
     to: appUser,
     using: sql`${t.authorUserId} = ${myself}`,
-    // can only author as yourself, and only at a location you own
+    // not allowed to change to another author user.id
     withCheck: sql`${t.authorUserId} = ${myself}`,
   }),
-  pgPolicy("booking_read", {
-    for: "select", to: appUser,
-    using: sql`${t.authorUserId} = ${myself}`,
+  pgPolicy("booking_invitee_read", {
+    for: "select",
+    to: appUser,
+    using: sql`exists (
+      select 1
+      from booking_client bc
+      where bc.booking_id = ${t.id}
+        and bc.user_id = ${myself}
+    )`,
   }),
-  //? make sure `booking_clients` can SELECT too
-  // pgPolicy("booking_client_read", {
+  //? diff policy for vendor
+  // pgPolicy("booking_vendor_read", {
   //   for: "select",
   //   to: appUser,
-  //   using: sql`app_is_booking_client(${t.id})`,
-  // }),
-  // pgPolicy("booking_worker_read", {
-  //   for: "select",
-  //   to: appUser,
-  //   using: sql`app_is_booking_worker(${t.id})`,
   // }),
   notBanned("booking_not_banned"),
 ];
@@ -91,17 +93,19 @@ export const bookingClientPolicies = (t: {
   userId: AnyPgColumn;
 }) => [
   admin("booking_client_admin"),
-  // a client sees only their own row, so invitees can't see each other's emails
-  pgPolicy("booking_client_read", {
-    for: "select", to: appUser,
+  pgPolicy("booking_client_user_read", {
+    for: "select",
+    to: appUser,
     using: sql`${t.userId} = ${myself}`,
+    // prevents someone from changing user_id to another user's ID.
+    withCheck: sql`${t.userId} = ${myself}`,
   }),
-  // booking's author manages the invite list. can see the booking_client details, status, etc.
-  // pgPolicy("booking_client_author", {
-  //   for: "all",
-  //   to: appUser,
-  //   using: sql`app_is_booking_author(${t.bookingId})`,
-  //   withCheck: sql`app_is_booking_author(${t.bookingId})`,
-  // }),
+  pgPolicy("booking_client_user_update", {
+    for: "update",
+    to: appUser,
+    using: sql`${t.userId} = ${myself}`,
+    // prevents someone from changing user_id to another user's ID.
+    withCheck: sql`${t.userId} = ${myself}`,
+  }),
   notBanned("booking_clients_not_banned"),
 ];

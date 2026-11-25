@@ -12,7 +12,7 @@ interface Props extends Omit<
   // errorId: string;
   name: string;
   label?: string;
-  value?: string | number;
+  value?: string | number | null;
   fieldError?: string | null;
   inputAttrs?: Omit<FieldSlot, "label" | "value" | "type">;
   options: FieldOption[] | undefined;

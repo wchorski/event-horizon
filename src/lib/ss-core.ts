@@ -110,7 +110,6 @@ export abstract class SearchSelectBase extends HTMLElement {
     this.input.value = item._primary + ` <${item._secondary}>`;
     this.cb.classList.add("has-value");
     this.input.dataset.locked = "true";
-    console.log(this.input);
     this.input.disabled = true;
     this.close();
     this.dispatchEvent(new CustomEvent("ss:change", { detail: item._raw }));

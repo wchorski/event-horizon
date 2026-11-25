@@ -19,7 +19,11 @@ import {
 import { sql } from "drizzle-orm";
 import { pgTable } from "@db/table";
 import { organization, user } from "@db/auth-schema";
-import { bookingClientPolicies, bookingPolicies, locationPolicies } from "./policies";
+import {
+  bookingClientPolicies,
+  bookingPolicies,
+  locationPolicies,
+} from "./policies";
 
 export const pk = () =>
   uuid()
@@ -107,7 +111,7 @@ export const bookingClient = pgTable.withRLS(
       table.email,
       table.role,
     ),
-    ...bookingClientPolicies(table)
+    ...bookingClientPolicies(table),
   ],
 );
 
@@ -119,11 +123,17 @@ export const booking = pgTable(
     end: timestamp().notNull(),
     notes: text(),
     secretNotes: text("secret_notes"),
-    revision: integer().default(1).notNull(),
+    revision: integer("revision")
+      .notNull()
+      .default(1)
+      .$onUpdate(() => sql`"revision" + 1`),
     googleCalendar: jsonb("google_calendar"),
     status: bookingStatus().default("REQUESTED").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
     authorUserId: uuid("author_user_id")
       .notNull()
       .references(() => user.id),
@@ -182,7 +192,10 @@ export const event = pgTable(
       .notNull()
       .references(() => user.id),
     createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
     outlookEventId: text("outlook_event_id"),
     outlookWebLink: text("outlook_web_link"),
   },
@@ -219,7 +232,10 @@ export const integrationCredential = pgTable(
     expiresAt: timestamp("expires_at"),
     rotatedAt: timestamp("rotated_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
   },
   (table) => [
     index("integration_credentials_org_idx").using(
@@ -255,7 +271,10 @@ export const location = pgTable.withRLS(
       onDelete: "cascade",
     }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
   },
   (table) => [
     uniqueIndex("locations_author_name_unique")
@@ -284,7 +303,10 @@ export const meetingPacket = pgTable(
     publishedAt: timestamp("published_at"),
     notes: text(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
     sharepointFolderId: text("sharepoint_folder_id").notNull(),
     outlookEventId: text("outlook_event_id"),
     outlookWebLink: text("outlook_web_link"),
@@ -311,7 +333,10 @@ export const ticket = pgTable(
     grade: text(),
     attended: boolean().default(false).notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
   },
   (table) => [
     index("tickets_event_id_idx").using(
@@ -334,12 +359,18 @@ export const timeline = pgTable.withRLS(
     ownerUserId: uuid("owner_user_id").references(() => user.id, {
       onDelete: "cascade",
     }),
-    rev: integer().default(1).notNull(),
+    rev: integer()
+      .notNull()
+      .default(1)
+      .$onUpdate(() => sql`"rev" + 1`),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     date: timestamp()
       .default(sql`now()`)
       .notNull(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
     timestamp: timestamp().notNull(),
     dateCivil: text("date_civil").notNull(),
     notes: text(),
@@ -353,37 +384,3 @@ export const timeline = pgTable.withRLS(
   },
   (table) => [unique("timelines_booking_id_unique").on(table.bookingId)],
 );
-
-//? generated in auth-schema.ts
-// export const user = pgTable(
-//   "user",
-//   {
-//     id: pk(),
-//     role: text(),
-//     username: text().notNull(),
-//     displayUsername: text("display_username"),
-//     name: text().notNull(),
-//     firstName: text("first_name"),
-//     lastName: text("last_name"),
-//     middleInitial: text("middle_initial"),
-//     phone: text(),
-//     email: text().notNull(),
-//     emailVerified: boolean("email_verified").default(false).notNull(),
-//     address1: text("address_1"),
-//     address2: text("address_2"),
-//     city: text(),
-//     state: text(),
-//     zip: text(),
-//     image: text(),
-//     createdAt: timestamp("created_at").notNull().defaultNow(),
-//     updatedAt: timestamp("updated_at").notNull().defaultNow(),
-//     banned: boolean().default(false),
-//     banReason: text("ban_reason"),
-//     banExpires: timestamp("ban_expires"),
-//   },
-//   (table) => [
-//     unique("users_email_unique").on(table.email),
-//     unique("users_phone_unique").on(table.phone),
-//     unique("users_username_unique").on(table.username),
-//   ],
-// );

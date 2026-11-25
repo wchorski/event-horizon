@@ -136,8 +136,6 @@ export const onRequest = defineMiddleware(async (context, next) => {
     pathname === "/" ||
     publicRoutesPrefixes.some((route) => pathname.startsWith(route));
 
-  // console.log({user: context.locals.user});
-
   if (!isPublic && !context.locals.user) {
     return context.redirect(
       `/login?returnTo=${encodeURIComponent(
@@ -168,7 +166,6 @@ export const onRequest = defineMiddleware(async (context, next) => {
         query: { organizationSlug },
         headers,
       });
-      // .catch(err => console.log({err}));
 
       if (organization) {
         const result = await auth.api.listMembers({
@@ -241,14 +238,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
   //     headers,
   //   });
 
-  //   console.log({orgActivated});
-
   //   const member = await auth.api.getActiveMember({
   //     // This endpoint requires session cookies.
   //     headers,
   //   });
-
-  //   console.log({member});
 
   //   const org = await auth.api.getOrganization({
   //     query: {
@@ -258,8 +251,6 @@ export const onRequest = defineMiddleware(async (context, next) => {
   //     // This endpoint requires session cookies.
   //     headers,
   //   });
-  //   console.log("=====> auth.api.getOrganization");
-  //   console.log({ org });
 
   //   if (!org) {
   //     return context.redirect(

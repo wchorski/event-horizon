@@ -31,7 +31,7 @@ const clientLabel = (c: (typeof clients)[number]) =>
 ---
 
 <tr id={rowId} class:list={[className]} {...attrs}>
-  <td>{dateAndTime}</td>
+  <td><a href={`/bookings/${id}`}>{dateAndTime}</a></td>
   <td>
     <ul>
       {clients.map((c) => (

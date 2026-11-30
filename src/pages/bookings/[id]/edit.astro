@@ -42,7 +42,7 @@ const { booking, locations } = await Astro.locals.rls(async (tx) => {
       id,
     },
     with: {
-      clients: true,
+      invitations: true,
       author: true,
       location: true,
       timeline: true,
@@ -85,7 +85,7 @@ const {
   locationId,
   location,
   author,
-  clients,
+  invitations,
   timeline,
   authorUserId,
 } = booking;
@@ -117,8 +117,6 @@ if (!isAuthor)
   return Astro.redirect(
     `/bookings/${id}?msg=${encodeURIComponent("must be the author of this booking to edit")}`,
   );
-// console.log("pages/bookings/:id/edit", { isAuthor });
-// console.log({ authorUserId: authorUserId, sessionUserId: user.id });
 ---
 
 <PageEditorWithSidebarLayout>
@@ -164,7 +162,7 @@ if (!isAuthor)
         <TextareaField
           {formId}
           name="clientEmails"
-          value={clients.flatMap((usr) => usr.email).join(", ")}
+          value={invitations.flatMap((usr) => usr.email).join(", ")}
         />
         <TextareaField {formId} name="notes" value={notes} />
         <TextareaField {formId} name="secretNotes" value={secretNotes} />
@@ -232,10 +230,10 @@ if (!isAuthor)
             {location?.name ?? "-"}{" "}
             {`<${location?.address}, ${location?.city}>`}
           </dd>
-          <dt>clients</dt>
+          <dt>invitations</dt>
           <dd>
             <ul>
-              {clients.map((usr) => (
+              {invitations.map((usr) => (
                 <li>{`${usr.firstName} ${usr.lastName} <${usr.email}>`}</li>
               ))}
             </ul>

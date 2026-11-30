@@ -54,7 +54,7 @@ const outcome = await useForm(input, {
       error: "CREATION CONFLICT: You already have a Location with this name.",
       status: 409,
     },
-    booking_clients_booking_email_role_unique: {
+    booking_invitations_booking_email_role_unique: {
       field: "user.email",
       message: "Email already being used",
       error: "CREATION CONFLICT: You already have a user with email booked.",
@@ -84,7 +84,7 @@ const outcome = await useForm(input, {
     if (!user || user.banned)
       throw new Error("must have an account and be logged in to use bookings");
 
-    const clients = await resolveClientLinks({
+    const invitations = await resolveClientLinks({
       emails: clientEmails,
       //TODO needed when integrating User search
       // userIds: clientId ? [clientId] : [],
@@ -93,7 +93,7 @@ const outcome = await useForm(input, {
     return await Astro.locals.rls((tx) => createBooking(tx, {
       locationId,
       location,
-      clients,
+      invitations,
       authorUserId,
       start,
       end,

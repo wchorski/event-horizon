@@ -34,7 +34,6 @@ let state = emptyForm();
 
 // TODO do i need a trycatch here?
 if (Astro.request.method === "POST") {
-  
   const outcome = await useForm(await Astro.request.formData(), {
     schema: validate.login,
     sensitive: ["password"],
@@ -67,7 +66,7 @@ if (Astro.request.method === "POST") {
   state = outcome.state;
   Astro.response.status = state.status;
 }
-const formId = "login-form"
+const formId = "login-form";
 ---
 
 <CommonPageLayout title={"Login"}>
@@ -76,16 +75,12 @@ const formId = "login-form"
     {msg ? <p class="callout warning">{msg}</p> : null}
   </header>
   <div data-layout="content" class="grid gap-m max-w-s">
-    {
-      session && user ? (
-        <p class="callout">
-          You are currently logged in as <br />
-          <strong>
-            {`${user.firstName} ${user.lastName} <${user.email}>`}{" "}
-          </strong>
-        </p>
-      ) : null
-    }
+    {session && user ? (
+      <p class="callout">
+        You are currently logged in as <br />
+        <strong>{`${user.firstName} ${user.lastName} <${user.email}>`} </strong>
+      </p>
+    ) : null}
     <FormCard id="login-form" submitText="Login" {state}>
       <h2>Login</h2>
       <InputField
@@ -93,7 +88,7 @@ const formId = "login-form"
         name="email"
         type="email"
         required
-        value={state.values.email as string ?? email ?? undefined}
+        value={(state.values.email as string) ?? email ?? undefined}
         error={state.fieldErrors.email}
       />
       <InputField
@@ -105,14 +100,28 @@ const formId = "login-form"
       />
     </FormCard>
 
-    <p><a href="?password-reset=true" data-astro-reload>Forgot Password?</a></p>
+    <p>
+      <a href="?password-reset=true" data-astro-reload>
+        Forgot Password?
+      </a>
+      <br />
+      <br />
+      <a href={`/sign-up?returnTo=${encodeURIComponent(returnTo ?? "/login")}`}>
+        Create a new account
+      </a>
+    </p>
 
     <hr />
 
     <SocialProviderLoginForm provider="github" />
     <SocialProviderLoginForm provider="microsoft" />
 
-    <Dialog modal id="dialog-password-reset" open={isReset} clearParams={["password-reset"]}>
+    <Dialog
+      modal
+      id="dialog-password-reset"
+      open={isReset}
+      clearParams={["password-reset"]}
+    >
       <PasswordResetForm email={email} />
     </Dialog>
 

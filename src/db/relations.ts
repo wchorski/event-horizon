@@ -43,10 +43,10 @@ export const relations = defineRelations(
         to: r.booking.authorUserId,
         alias: "booking_author",
       }),
-      clientBookings: r.many.booking({
-        from: r.user.id.through(r.bookingClient.userId),
-        to: r.booking.id.through(r.bookingClient.bookingId),
-        alias: "booking_clients",
+      invitationBookings: r.many.booking({
+        from: r.user.id.through(r.bookingInvitation.userId),
+        to: r.booking.id.through(r.bookingInvitation.bookingId),
+        alias: "invitation_bookings",
       }),
     },
     organization: {
@@ -79,10 +79,10 @@ export const relations = defineRelations(
         to: r.user.id,
         alias: "booking_author",
       }),
-      clients: r.many.user({
-        from: r.booking.id.through(r.bookingClient.bookingId),
-        to: r.user.id.through(r.bookingClient.userId),
-        alias: "booking_clients",
+      invitations: r.many.user({
+        from: r.booking.id.through(r.bookingInvitation.bookingId),
+        to: r.user.id.through(r.bookingInvitation.userId),
+        alias: "booking_invitations",
       }),
       location: r.one.location({
         from: r.booking.locationId,

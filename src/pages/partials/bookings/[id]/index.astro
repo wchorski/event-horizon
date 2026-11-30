@@ -58,7 +58,7 @@ const outcome = await useForm(unflat, {
       error: "CREATION CONFLICT: You already have a Location with this name.",
       status: 409,
     },
-    booking_clients_booking_email_role_unique: {
+    booking_invitations_booking_email_role_unique: {
       field: "user.email",
       message: "Email already being used",
       error: "CREATION CONFLICT: You already have a user with email booked.",
@@ -69,7 +69,7 @@ const outcome = await useForm(unflat, {
     const {
       locationId,
       location,
-      clientEmails,
+      clientEmails: inviteEmails,
       start,
       end,
       notes,
@@ -91,9 +91,9 @@ const outcome = await useForm(unflat, {
     if (!user || user.banned)
       throw new Error("must have an account and be logged in to use bookings");
 
-    const clients =
-      clientEmails !== undefined
-        ? await resolveClientLinks({ emails: clientEmails })
+    const invitations =
+      inviteEmails !== undefined
+        ? await resolveClientLinks({ emails: inviteEmails })
         : undefined;
 
     console.log({ bookingId: id });
@@ -101,8 +101,8 @@ const outcome = await useForm(unflat, {
       updateBooking(tx, id, {
         editorUserId: user.id,
         locationId,
-        location,
-        clients,
+        // location,
+        invitations,
         start,
         end,
         notes,

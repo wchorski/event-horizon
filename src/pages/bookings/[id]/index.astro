@@ -10,22 +10,35 @@ import AddressOfLocation from "@components/AddressOfLocation.astro";
 import ArticleOfUserInfo from "@components/ArticleOfUserInfo.astro";
 import SiteNav from "@components/navigation/SiteNav.astro";
 import Callout from "@components/Callout.astro";
+import SelectField from "@components/form/SelectField.astro";
+import { BOOKING_INVITATION_STATUSES, BOOKING_STATUSES } from "@db/enums";
+import { safeReturnTo } from "@lib/auth/respond";
+import { fieldErrorId, fieldId } from "@lib/fieldIds";
 export const prerender = false; // Not needed in 'server' mode
 const { id } = Astro.params;
 if (!id) {
   return new Response("bad request. missing id", { status: 404 });
 }
 const msg = Astro.url.searchParams.get("msg");
+const returnTo = safeReturnTo(Astro.url.pathname);
 
 const { user, organization, member } = Astro.locals;
 if (!user) {
-  return new Response("must have an account and be logged into view", {
-    status: 404,
+  const params = new URLSearchParams({
+    msg: "must have an account and be logged in to view",
+    ...(returnTo ? { returnTo } : {}),
   });
+  return Astro.redirect(`/login?${params}`);
 }
 
-const booking = await Astro.locals.rls((tx) =>
-  tx.query.booking.findFirst({
+// if (!user) {
+//   return new Response("must have an account and be logged into view", {
+//     status: 404,
+//   });
+// }
+
+const { booking, bookingInvitations } = await Astro.locals.rls(async (tx) => {
+  const booking = await tx.query.booking.findFirst({
     where: {
       id,
     },
@@ -37,21 +50,28 @@ const booking = await Astro.locals.rls((tx) =>
       //     role: true,
       //   },
       // },
-      clients: true,
+      invitations: true,
       location: true,
     },
-  }),
-);
+  });
+
+  const bookingInvitations = await tx.query.bookingInvitation.findMany({
+    where: { bookingId: id },
+  });
+
+  return { booking, bookingInvitations };
+});
 
 if (!booking) {
   return new Response(null, { status: 404 });
 }
 
-const { start, status, end, clients, notes, location, authorUserId } = booking;
-const summary = bookingSummary(booking, clients);
+const { start, status, end, invitations, notes, location, authorUserId } =
+  booking;
+const summary = bookingSummary(booking, invitations);
 // const locations = await crud.locations.readMany(session);
 const isAuthor = user.id === authorUserId;
-console.log({authorUserId, sessionUserId: user.id});
+const isInvitee = invitations.flatMap((c) => c.id).includes(user.id);
 ---
 
 <BaseLayout>
@@ -61,11 +81,29 @@ console.log({authorUserId, sessionUserId: user.id});
       {msg && <Callout type="info">{msg}</Callout>}
       <h1>{summary}</h1>
       <dl class="kv">
-        <dd>Status</dd>
-        <dt>
-          <span class="status" data-status={status}>
+        <dd class="flex-align-center">Vendor Status</dd>
+        <dt class="flex gap-s">
+          <span class="status flex-align-center" data-status={status}>
             {status}
           </span>
+          {isAuthor ? (
+            <SelectField
+              id={fieldId("booking-select", "status")}
+              formId="booking-select"
+              name="status"
+              value={status}
+              options={BOOKING_STATUSES.map((s) => ({
+                value: s,
+                label: s.toLocaleUpperCase(),
+              }))}
+              class:list={[status]}
+              hx-post={`/partials/bookings/${id}/status`}
+              hx-swap="outerHTML"
+              hx-target-error={
+                "#" + fieldErrorId("booking-select", "status")
+              }
+            />
+          ) : null}
         </dt>
         <dd>start</dd>
         <dt>
@@ -109,9 +147,45 @@ console.log({authorUserId, sessionUserId: user.id});
     </header>
     <hr />
     <div data-layout="content">
-      <h2>Client</h2>
-      {clients ? (
-        clients.map((client) => <ArticleOfUserInfo user={client} />)
+      <h2>Invitations</h2>
+      <ul>
+        {bookingInvitations.map((invite) => {
+          const usr = invitations.find((usr) => usr.id === invite.userId);
+          return (
+            <li>
+              <span class="user-tag">
+                {usr?.firstName} {usr?.lastName}{" "}
+                {`<${usr ? usr.email : invite.email}>`}
+              </span>{" "}
+              <span class="role">{invite.role}</span>{" "}
+              <span data-status={invite.status} class="status">
+                {invite.status}
+              </span>
+              {isInvitee || isAuthor ? (
+                <SelectField
+                  id={fieldId("booking-invite-select", "status")}
+                  formId="booking-invite-select"
+                  name="status"
+                  value={invite.status}
+                  options={BOOKING_INVITATION_STATUSES.map((s) => ({
+                    value: s,
+                    label: s.toLocaleUpperCase(),
+                  }))}
+                  class:list={[invite.status]}
+                  hx-post={`/partials/booking-invitations/${invite.id}/status`}
+                  hx-swap="outerHTML"
+                  hx-target-error={
+                    "#" + fieldErrorId("booking-invite-select", "status")
+                  }
+                />
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      <h2>Client{invitations.length > 1 ? "s" : null}</h2>
+      {invitations ? (
+        invitations.map((client) => <ArticleOfUserInfo user={client} />)
       ) : (
         <p class="callout">No client set</p>
       )}

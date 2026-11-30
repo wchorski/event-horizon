@@ -1,0 +1,21 @@
+---
+// FieldErrors.astro
+import { fieldErrorId } from "@lib/fieldIds";
+
+interface Props {
+  formId: string;
+  name: string;
+  errors?: Record<string, string | string[] | undefined>;
+}
+const { formId, name, errors = {} } = Astro.props;
+const first = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v) ?? "";
+---
+
+<small
+  id={fieldErrorId(formId, name)}
+  class="field-error"
+  aria-live="polite"
+  hx-swap-oob="innerHTML"
+>
+  {first(errors[name])}
+</small>

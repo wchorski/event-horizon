@@ -7,13 +7,16 @@ import FilterSelect from "@components/form/FilterSelect.astro";
 import BookingsManagementTable from "@components/tables/BookingsManagementTable.astro";
 import { db } from "@db/db";
 import { eq } from "drizzle-orm";
+import { safeReturnTo } from "@lib/auth/respond";
 const { SITE_TITLE } = import.meta.env;
 
 const { user } = Astro.locals;
-if (!user || user.banned)
-  return new Response("must have an account and be logged in to use bookings", {
-    status: 401,
-  });
+const returnTo = safeReturnTo(Astro.url.pathname);
+const loginParams = new URLSearchParams({
+  msg: "Must have an account and be logged in to view",
+  ...(returnTo ? { returnTo } : {}),
+})
+if (!user || user.banned) return Astro.redirect(`/login?${loginParams}`);
 
 const page = parseInt(Astro.url.searchParams.get("page") || "1");
 
@@ -69,7 +72,7 @@ const result = await Astro.locals.rls(async (tx) => {
   const bookings = await tx.query.booking.findMany({
     with: {
       author: true,
-      clients: true,
+      invitations: true,
       location: true,
       timeline: true,
     },

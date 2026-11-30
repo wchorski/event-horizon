@@ -3,6 +3,9 @@ import { pgPolicy, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { appUser } from "@db/roles";
 import { myself, isAdmin } from "./sql";
+import { booking } from "./schema";
+
+//! do not make policies for @db/auth-schema types. Better-auth handles it's own
 
 // using: You can only modify rows you already own.
 // withCheck: After modification, the row must still belong to you.
@@ -26,6 +29,21 @@ const notBanned = (name: string) =>
         FROM public."user"
         WHERE id = ${myself}
         AND banned = true
+      )
+    `,
+  });
+
+const emailVerified = (name: string) =>
+  pgPolicy(name, {
+    as: "restrictive",
+    for: "all",
+    to: appUser,
+    using: sql`
+      EXISTS (
+        SELECT 1
+        FROM public."user"
+        WHERE id = ${myself}
+        AND email_verified = true
       )
     `,
   });
@@ -55,6 +73,7 @@ export const locationPolicies = (t: {
   //   using: sql`app_can_view_location(${t.id})`,
   // }),
   notBanned("location_not_banned"),
+  emailVerified("location_session_user_is_verified"),
 ];
 
 export const bookingPolicies = (t: {
@@ -75,7 +94,7 @@ export const bookingPolicies = (t: {
     to: appUser,
     using: sql`exists (
       select 1
-      from booking_client bc
+      from booking_invitation bc
       where bc.booking_id = ${t.id}
         and bc.user_id = ${myself}
     )`,
@@ -86,26 +105,38 @@ export const bookingPolicies = (t: {
   //   to: appUser,
   // }),
   notBanned("booking_not_banned"),
+  emailVerified("booking_session_user_is_verified"),
 ];
 
-export const bookingClientPolicies = (t: {
+export const bookingInvitationPolicies = (t: {
   bookingId: AnyPgColumn;
   userId: AnyPgColumn;
-}) => [
-  admin("booking_client_admin"),
-  pgPolicy("booking_client_user_read", {
-    for: "select",
-    to: appUser,
-    using: sql`${t.userId} = ${myself}`,
-    // prevents someone from changing user_id to another user's ID.
-    withCheck: sql`${t.userId} = ${myself}`,
-  }),
-  pgPolicy("booking_client_user_update", {
-    for: "update",
-    to: appUser,
-    using: sql`${t.userId} = ${myself}`,
-    // prevents someone from changing user_id to another user's ID.
-    withCheck: sql`${t.userId} = ${myself}`,
-  }),
-  notBanned("booking_clients_not_banned"),
+}) => {
+  const isAuthor = sql`exists (
+    select 1 from ${booking}
+    where ${booking.id} = ${t.bookingId}
+      and ${booking.authorUserId} = ${myself}
+  )`;
+  const canAccess = sql`${t.userId} = ${myself} OR ${isAuthor}`;
+
+  return [
+    admin("booking_invitation_admin"),
+    pgPolicy("booking_invitation_read", {
+      for: "select",
+      to: appUser,
+      using: canAccess,
+    }),
+    pgPolicy("booking_invitation_update", {
+      for: "update",
+      to: appUser,
+      using: canAccess,
+      withCheck: canAccess,
+    }),
+    notBanned("booking_invitations_not_banned"),
+    emailVerified("booking_invitation_session_user_is_verified"),
+  ];
+};
+
+export const meetingPacketPolicies = (t: { id: AnyPgColumn }) => [
+  pgPolicy("", {}),
 ];

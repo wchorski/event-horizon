@@ -20,7 +20,7 @@ import { sql } from "drizzle-orm";
 import { pgTable } from "@db/table";
 import { organization, user } from "@db/auth-schema";
 import {
-  bookingClientPolicies,
+  bookingInvitationPolicies,
   bookingPolicies,
   locationPolicies,
 } from "./policies";
@@ -50,8 +50,12 @@ export const integrationProvider = pgEnum("integration_provider", [
   "google",
 ]);
 export const memberRole = pgEnum("member_role", ["owner", "admin", "member"]);
-export const bookingClientRole = pgEnum("booking_client_role", ["client"]);
-export const bookingClientStatus = pgEnum("booking_client_status", [
+export const bookingInvitationRole = pgEnum("booking_invitation_role", [
+  "client",
+  "vendor",
+  "coordinator",
+]);
+export const bookingInvitationStatus = pgEnum("booking_invitation_status", [
   "invited",
   "accepted",
   "declined",
@@ -77,8 +81,9 @@ export const bookingAssignment = pgTable(
   ],
 );
 
-export const bookingClient = pgTable.withRLS(
-  "booking_client",
+// TODO change 'client' to 'Invitation'. role (client, vendor, author) is determined by relation not string
+export const bookingInvitation = pgTable.withRLS(
+  "booking_invitation",
   {
     id: pk(),
     bookingId: uuid("booking_id")
@@ -88,34 +93,40 @@ export const bookingClient = pgTable.withRLS(
     userId: uuid("user_id").references(() => user.id, {
       onDelete: "set null",
     }),
-    role: bookingClientRole().default("client").notNull(),
-    status: bookingClientStatus().default("invited").notNull(),
+    role: bookingInvitationRole().default("client").notNull(),
+    status: bookingInvitationStatus().default("invited").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     claimedAt: timestamp("claimed_at"),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
   },
   (table) => [
-    index("booking_clients_booking_idx").using(
-      "btree",
-      table.bookingId.asc().nullsLast(),
-    ),
-    index("booking_clients_email_idx").using(
+    //? redundant
+    // index("booking_invitations_booking_idx").using(
+    //   "btree",
+    //   table.bookingId.asc().nullsLast(),
+    // ),
+    index("booking_invitations_email_idx").using(
       "btree",
       table.email.asc().nullsLast(),
     ),
-    index("booking_clients_user_idx").using(
+    index("booking_invitations_user_idx").using(
       "btree",
       table.userId.asc().nullsLast(),
     ),
-    unique("booking_clients_booking_email_role_unique").on(
+    unique("booking_invitations_booking_email_role_unique").on(
       table.bookingId,
       table.email,
       table.role,
     ),
-    ...bookingClientPolicies(table),
+    check("booking_invitation_email_lowercase", sql`${table.email} = lower(${table.email})`),
+    ...bookingInvitationPolicies(table),
   ],
 );
 
-export const booking = pgTable(
+export const booking = pgTable.withRLS(
   "booking",
   {
     id: pk(),

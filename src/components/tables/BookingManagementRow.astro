@@ -12,7 +12,7 @@ interface Props extends HTMLAttributes<"tr"> {
 }
 
 export type TBookingsManagementRow = BookingSelect & {
-  clients: {
+  invitations: {
     id: string;
     name: string;
     email: string;
@@ -23,10 +23,10 @@ export type TBookingsManagementRow = BookingSelect & {
   timeline: TimelineSelect;
 };
 const { row, orgSlug, class: className, ...attrs } = Astro.props;
-const { id, start, location, timeline, clients, status } = row;
+const { id, start, location, timeline, invitations, status } = row;
 const rowId = `bookings-row--${id}`;
 const dateAndTime = prettyDateToLocale(start)
-const clientLabel = (c: (typeof clients)[number]) =>
+const clientLabel = (c: (typeof invitations)[number]) =>
   row.status === 'ACCEPTED' && c ? c.name : c.email + `[${row.status}]`;
 ---
 
@@ -34,7 +34,7 @@ const clientLabel = (c: (typeof clients)[number]) =>
   <td><a href={`/bookings/${id}`}>{dateAndTime}</a></td>
   <td>
     <ul>
-      {clients.map((c) => (
+      {invitations.map((c) => (
         <li>
           <span>
             {clientLabel(c)}

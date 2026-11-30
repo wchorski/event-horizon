@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { APIError } from "better-auth/api";
 import { db } from "@db/db";
-import { Invitation, User } from "@db/schema";
+import { invitation as Invitation, user as User } from "@db/auth-schema";
 import { auth } from "@lib/auth";
 import { signup } from "@lib/auth/signup";
 import { login } from "@lib/auth/login";
@@ -30,14 +30,16 @@ if (!id) {
 }
 
 const user = Astro.locals.user;
+// if (!user) return new Response("must be logged in", { status: 401 });
 
-const invitation = await db.query.Invitation.findFirst({
-  where: eq(Invitation.id, id),
+const invitation = await db.query.invitation.findFirst({
+  where: { id },
   with: { organization: { columns: { name: true, slug: true, logo: true } } },
 });
 if (!invitation) return Astro.rewrite("/404");
 
 const { organization, ...invite } = invitation;
+if (!organization) return new Response("organization does not exist", { status: 404 });
 const inviteEmail = invite.email.trim().toLowerCase();
 const here = Astro.url.pathname;
 
@@ -60,8 +62,10 @@ const verifyRequested = Astro.url.searchParams.get("view") === "verify";
 // Only look up the account when it can change the answer
 const account =
   state === "ready" && !user && !verifyRequested
-    ? await db.query.User.findFirst({
-        where: eq(User.email, inviteEmail),
+    ? await db.query.user.findFirst({
+        where: {
+          email: inviteEmail,
+        },
         columns: { id: true },
       })
     : null;
@@ -199,142 +203,132 @@ const blocked: Record<
   },
 };
 
-const formId = 'invite-signup-form'
+const formId = "invite-signup-form";
 ---
 
 <BaseLayout>
   <header slot="header" class="flex space-between gap-l">
     <div>
       <h1>{state === "ready" ? "You're Invited!" : blocked[state].title}</h1>
-      {
-        state === "ready" && (
-          <p>
-            {organization.name} is inviting you to become a {invite.role} of the
-            organization.
-          </p>
-        )
-      }
+      {state === "ready" && (
+        <p>
+          {organization.name} is inviting you to become a {invite.role} of the
+          organization.
+        </p>
+      )}
     </div>
-    {
-      organization.logo && (
-        <img
-          src={organization.logo}
-          alt={`${organization.name} logo`}
-          width="200"
-          height="auto"
-        />
-      )
-    }
+    {organization.logo && (
+      <img
+        src={organization.logo}
+        alt={`${organization.name} logo`}
+        width="200"
+        height="auto"
+      />
+    )}
   </header>
 
   <main>
-    {
-      state !== "ready" ? (
-        <div class="card" role="status">
-          <p>{blocked[state].body}</p>
+    {state !== "ready" ? (
+      <div class="card" role="status">
+        <p>{blocked[state].body}</p>
 
-          {state === "wrong_user" && (
-            <form
-              method="post"
-              action={`/sign-out?returnTo=${encodeURIComponent(here)}`}
-            >
-              <button type="submit" class="button">
-                Sign Out
-              </button>
-            </form>
-          )}
+        {state === "wrong_user" && (
+          <form
+            method="post"
+            action={`/sign-out?returnTo=${encodeURIComponent(here)}`}
+          >
+            <button type="submit" class="button">
+              Sign Out
+            </button>
+          </form>
+        )}
 
-          {state === "accepted" && (
-            <a href={`/org/${organization.slug}`} class="button">
-              Go to {organization.name}
-            </a>
-          )}
-        </div>
-      ) : (
-        <section class="card" aria-labelledby="onboarding-title">
-          <p>
-            Invitation for <strong>{invite.email}</strong>
-          </p>
+        {state === "accepted" && (
+          <a href={`/org/${organization.slug}`} class="button">
+            Go to {organization.name}
+          </a>
+        )}
+      </div>
+    ) : (
+      <section class="card" aria-labelledby="onboarding-title">
+        <p>
+          Invitation for <strong>{invite.email}</strong>
+        </p>
 
-          {view === "signup" && (
+        {view === "signup" && (
+          <FormCard id={formId} submitText="Create account" state={formState}>
+            <h2 id="onboarding-title">Create your account</h2>
+            <input type="hidden" name="_intent" value="signup" />
+            <InputField
+              formId={formId}
+              name="first_name"
+              type="text"
+              error={formState.fieldErrors.first_name}
+            />
+            <InputField
+              formId={formId}
+              name="last_name"
+              type="text"
+              error={formState.fieldErrors.last_name}
+            />
+            <InputField
+              formId={formId}
+              name="password"
+              type="password"
+              required
+              error={formState.fieldErrors.password}
+            />
+          </FormCard>
+        )}
+
+        {view === "login" && (
+          <FormCard
+            id="invite-login-form"
+            submitText="Sign in"
+            state={formState}
+          >
+            <h2 id="onboarding-title">Sign in to accept</h2>
+            <input type="hidden" name="_intent" value="login" />
+            <InputField
+              formId={formId}
+              name="password"
+              type="password"
+              required
+              error={formState.fieldErrors.password}
+            />
+          </FormCard>
+        )}
+
+        {view === "verify" && (
+          <>
+            <h2 id="onboarding-title">Verify your email</h2>
+            <VerifyOneTimePassForm
+              email={inviteEmail}
+              redirectTo={here}
+              type="email-verification"
+            />
             <FormCard
-              id={formId}
-              submitText="Create account"
+              id="invite-resend-form"
+              submitText="Resend code"
               state={formState}
             >
-              <h2 id="onboarding-title">Create your account</h2>
-              <input type="hidden" name="_intent" value="signup" />
-              <InputField
-                formId={formId}
-                name="first_name"
-                type="text"
-                error={formState.fieldErrors.first_name}
-              />
-              <InputField
-                formId={formId}
-                name="last_name"
-                type="text"
-                error={formState.fieldErrors.last_name}
-              />
-              <InputField
-                formId={formId}
-                name="password"
-                type="password"
-                required
-                error={formState.fieldErrors.password}
-              />
+              <input type="hidden" name="_intent" value="resend" />
             </FormCard>
-          )}
+          </>
+        )}
 
-          {view === "login" && (
-            <FormCard
-              id="invite-login-form"
-              submitText="Sign in"
-              state={formState}
-            >
-              <h2 id="onboarding-title">Sign in to accept</h2>
-              <input type="hidden" name="_intent" value="login" />
-              <InputField
-                formId={formId}
-                name="password"
-                type="password"
-                required
-                error={formState.fieldErrors.password}
-              />
-            </FormCard>
-          )}
-
-          {view === "verify" && (
-            <>
-              <h2 id="onboarding-title">Verify your email</h2>
-              <VerifyOneTimePassForm
-                email={inviteEmail}
-                redirectTo={here}
-                type="email-verification"
-              />
-              <FormCard
-                id="invite-resend-form"
-                submitText="Resend code"
-                state={formState}
-              >
-                <input type="hidden" name="_intent" value="resend" />
-              </FormCard>
-            </>
-          )}
-
-          {view === "accept" && (
-            <FormCard
-              id="invite-accept-form"
-              submitText="Join Organization"
-              state={formState}
-            >
-              <h2 id="onboarding-title">Accept your invitation</h2>
-              <input type="hidden" name="_intent" value="accept" />
-            </FormCard>
-          )}
-        </section>
-      )
-    }
+        {view === "accept" && (
+          <FormCard
+            id="invite-accept-form"
+            submitText="Join Organization"
+            state={formState}
+          >
+            <h2 id="onboarding-title">Accept your invitation</h2>
+            <input type="hidden" name="_intent" value="accept" />
+          </FormCard>
+        )}
+      </section>
+    )}
   </main>
 
   <Footer slot="footer" />

@@ -1,6 +1,7 @@
 import { z, type ZodType } from "astro/zod";
 import { normalizePhoneToE164Manual, slugify } from "@lib/formatters";
 import {
+  BOOKING_INVITATION_STATUSES,
   BOOKING_STATUSES,
   INTEGRATION_PROVIDERS,
   MEMBER_ROLES,
@@ -129,6 +130,7 @@ export const checkboxMulti = <T extends ZodType>(item: T) =>
 export const validate = {
   // TODO validate as a uuidv7 when i fix seed data?
   // id: z.uuid(),
+  bookingClientStatus: z.enum(BOOKING_INVITATION_STATUSES),
   email: z.email().trim().toLowerCase(),
   login: z.object({
     email: z.email().trim().toLowerCase(),

@@ -3,7 +3,7 @@
 import { db } from "@db/db";
 import {
   booking as Booking,
-  bookingClient as BookingClient,
+  bookingInvitation as BookingInvitation,
   location as Location,
 } from "@db/schema";
 import { user as User } from "@db/auth-schema";
@@ -85,18 +85,18 @@ export async function resolveClientLinks({
   }
 
   if (result.size > MAX_CLIENTS) {
-    throw new BadRequestError(`You can invite up to ${MAX_CLIENTS} clients`);
+    throw new BadRequestError(`You can invite up to ${MAX_CLIENTS} invitations`);
   }
 
   return [...result.values()];
 }
 
-type ClientInput = { email: string; userId: string | null };
+type InvitationInput = { email: string; userId: string | null };
 
 type CreateBookingInput = {
   locationId: string | null;
   location?: Omit<typeof Location.$inferInsert, "authorUserId">;
-  clients?: ClientInput[];
+  invitations?: InvitationInput[];
   authorUserId: string;
   // client_id?: string;
   start: Date;
@@ -135,12 +135,12 @@ export async function createBooking(tx: Tx, input: CreateBookingInput) {
 
   if (!booking) throw new NotFoundError("Booking not created");
 
-  // 3. clients
-  if (input.clients?.length) {
+  // 3. invitations
+  if (input.invitations?.length) {
     await tx
-      .insert(BookingClient)
+      .insert(BookingInvitation)
       .values(
-        input.clients.map((c) => ({
+        input.invitations.map((c) => ({
           bookingId: booking.id,
           email: c.email,
           userId: c.userId,
@@ -175,7 +175,7 @@ export type UpdateBookingInput = LocationChange &
     "id" | "authorUserId" | "createdAt" | "updatedAt"
   > & {
     editorUserId: string;
-    clients?: ResolvedClient[]
+    invitations?: ResolvedClient[]
   };
 // export type UpdateBookingInput = LocationChange & {
 //   editorUserId: string;
@@ -183,7 +183,7 @@ export type UpdateBookingInput = LocationChange &
 //   end?: Date;
 //   notes?: string | null;
 //   secretNotes?: string | null;
-//   clients?: ClientLink[];
+//   invitations?: ClientLink[];
 // };
 export async function updateBooking(
   tx: Tx,
@@ -219,18 +219,18 @@ export async function updateBooking(
   console.log({ booking });
   if (!booking) throw new NotFoundError("Booking not found");
 
-  // 3. clients: undefined = leave alone, [] = remove all
-  if (input.clients !== undefined) {
+  // 3. invitations: undefined = leave alone, [] = remove all
+  if (input.invitations !== undefined) {
     //? zod validation normalizes email strings
     // const norm = (e: string) => e.trim().toLowerCase();
 
     const existing = await tx
-      .select({ email: BookingClient.email })
-      .from(BookingClient)
-      .where(eq(BookingClient.bookingId, id)); // add role filter if relevant
+      .select({ email: BookingInvitation.email })
+      .from(BookingInvitation)
+      .where(eq(BookingInvitation.bookingId, id)); // add role filter if relevant
 
     const existingEmails = new Set(existing.map((c) => c.email));
-    const inputEmails = new Map(input.clients.map((c) => [c.email, c]));
+    const inputEmails = new Map(input.invitations.map((c) => [c.email, c]));
 
     const toRemove = [...existingEmails].filter((e) => !inputEmails.has(e));
     const toAdd = [...inputEmails.entries()].filter(
@@ -239,18 +239,18 @@ export async function updateBooking(
 
     if (toRemove.length) {
       await tx
-        .delete(BookingClient)
+        .delete(BookingInvitation)
         .where(
           and(
-            eq(BookingClient.bookingId, id),
-            inArray(BookingClient.email, toRemove),
+            eq(BookingInvitation.bookingId, id),
+            inArray(BookingInvitation.email, toRemove),
           ),
         );
     }
 
     if (toAdd.length) {
       await tx
-        .insert(BookingClient)
+        .insert(BookingInvitation)
         .values(
           toAdd.map(([email, c]) => ({
             bookingId: id,

@@ -12,12 +12,12 @@ export const getUserDashboard = (id: string) =>
       authoredBookings: {
         limit: 5,
         orderBy: { start: "desc" },
-        with: { timeline: true, location: true, clients: true },
+        with: { timeline: true, location: true, invitations: true },
       },
       clientBookings: {
         limit: 5,
         orderBy: { start: "desc" },
-        with: { timeline: true, location: true, clients: true },
+        with: { timeline: true, location: true, invitations: true },
       },
     },
   });

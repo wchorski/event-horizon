@@ -4,7 +4,10 @@ import { validateBookingUpdate } from "@lib/validate";
 import FieldErrors from "@components/form/FieldErrors.astro";
 import FormMessage from "@components/form/FormMessage.astro";
 import { useForm } from "@lib/useForm";
-import { updateBooking, resolveClientLinks } from "@lib/crud/bookingHelpers";
+import {
+  updateBooking,
+  resolveInvitationLinks,
+} from "@lib/crud/bookingHelpers";
 import { unflatten } from "@lib/formParsing";
 
 export const partial = true;
@@ -16,7 +19,7 @@ if (method !== "PATCH")
 const { id } = Astro.params;
 if (!id) return new Response("Bad Request", { status: 400 });
 
-const { user } = Astro.locals;
+const { user, rls } = Astro.locals;
 if (!user || user.banned)
   return new Response("must have an account and be logged in to use bookings", {
     status: 401,
@@ -41,7 +44,7 @@ const outcome = await useForm(unflat, {
     end: "end",
     status: "status",
     locationId: "locationId",
-    clientEmails: "clientEmails",
+    inviteeEmails: "inviteeEmails",
   },
   successMessage: "Booking Updated",
   constraints: {
@@ -69,14 +72,14 @@ const outcome = await useForm(unflat, {
     const {
       locationId,
       location,
-      clientEmails: inviteEmails,
+      inviteeEmails,
       start,
       end,
       notes,
       secretNotes,
       status,
     } = validated;
-    console.log({ validated });
+
     // const { success: canUpdateBooking } = await auth.api.hasPermission({
     //   headers: Astro.request.headers,
     //   body: {
@@ -92,16 +95,14 @@ const outcome = await useForm(unflat, {
       throw new Error("must have an account and be logged in to use bookings");
 
     const invitations =
-      inviteEmails !== undefined
-        ? await resolveClientLinks({ emails: inviteEmails })
+      inviteeEmails !== undefined
+        ? await resolveInvitationLinks({ emails: inviteeEmails })
         : undefined;
 
-    console.log({ bookingId: id });
-    const updated = await Astro.locals.rls((tx) =>
+    const updated = await rls((tx) =>
       updateBooking(tx, id, {
         editorUserId: user.id,
-        locationId,
-        // location,
+        ...(location ? { location } : { locationId }),
         invitations,
         start,
         end,
@@ -110,7 +111,7 @@ const outcome = await useForm(unflat, {
         status,
       }),
     );
-    console.log({ updated });
+
     return updated;
   },
 });
@@ -126,14 +127,12 @@ if (outcome.ok) {
 }
 
 Astro.response.status = outcome.state.status ?? 422;
+//? above returns a redirect, below is just for fallback
 ---
 
 {outcome.ok ? (
   <>
-    <FormMessage kind="success" message={outcome.state.success}>
-      {" "}
-      <strong>{new Date(outcome.data.start).toLocaleString()}</strong>
-    </FormMessage>
+    <FormMessage kind="success" message="Booking Successfully updated" />
   </>
 ) : (
   <FormMessage

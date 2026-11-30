@@ -33,7 +33,7 @@ const errorTargetId = `top-level-error-${model}-create`;
 const fieldErrorId = (fieldName: string) =>
   `field-error-${model}-create-${fieldName}`;
 
-const cityOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
+const timezoneOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
   value: str,
   label: str,
 }));
@@ -119,7 +119,7 @@ const cityOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
           {formId}
           name={"location.timezone"}
           type={"text"}
-          options={cityOptions}
+          options={timezoneOptions}
         />
       </div>
     </details>
@@ -128,8 +128,8 @@ const cityOptions = DATALIST_TIMEZONES.split(",").map((str) => ({
     <legend>invite clients by email</legend>
     <TextareaField
       {formId}
-      name="clientEmails"
-      label="Client Email List"
+      name="inviteeEmails"
+      label="Invitation Email List"
       rows={3}
       placeholder="alice@example.com, bob@example.com"
       autocomplete="off"

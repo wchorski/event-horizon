@@ -1,16 +1,18 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "70a410c1-3bfb-4c5e-9422-ef04280570e8",
+  "id": "7bad6f76-5abb-4e83-b82d-70257c9f8d41",
   "prevIds": [
     "a35adcb5-9a87-4eaf-be4f-a96c4ab124eb"
   ],
   "ddl": [
     {
       "values": [
-        "client"
+        "client",
+        "vendor",
+        "coordinator"
       ],
-      "name": "booking_client_role",
+      "name": "booking_invitation_role",
       "entityType": "enums",
       "schema": "public"
     },
@@ -20,7 +22,7 @@
         "accepted",
         "declined"
       ],
-      "name": "booking_client_status",
+      "name": "booking_invitation_status",
       "entityType": "enums",
       "schema": "public"
     },
@@ -88,7 +90,7 @@
     },
     {
       "isRlsEnabled": true,
-      "name": "booking_client",
+      "name": "booking_invitation",
       "entityType": "tables",
       "schema": "public"
     },
@@ -439,7 +441,7 @@
       "name": "id",
       "entityType": "columns",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
     },
     {
       "type": "uuid",
@@ -452,7 +454,7 @@
       "name": "booking_id",
       "entityType": "columns",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
     },
     {
       "type": "text",
@@ -465,7 +467,7 @@
       "name": "email",
       "entityType": "columns",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
     },
     {
       "type": "uuid",
@@ -478,10 +480,10 @@
       "name": "user_id",
       "entityType": "columns",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
     },
     {
-      "type": "booking_client_role",
+      "type": "booking_invitation_role",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
@@ -491,10 +493,10 @@
       "name": "role",
       "entityType": "columns",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
     },
     {
-      "type": "booking_client_status",
+      "type": "booking_invitation_status",
       "typeSchema": "public",
       "notNull": true,
       "dimensions": 0,
@@ -504,7 +506,7 @@
       "name": "status",
       "entityType": "columns",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
     },
     {
       "type": "timestamp",
@@ -517,7 +519,7 @@
       "name": "created_at",
       "entityType": "columns",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
     },
     {
       "type": "timestamp",
@@ -530,7 +532,20 @@
       "name": "claimed_at",
       "entityType": "columns",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "booking_invitation"
     },
     {
       "type": "uuid",
@@ -2871,27 +2886,6 @@
       "nameExplicit": true,
       "columns": [
         {
-          "value": "booking_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "booking_clients_booking_idx",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "booking_client"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
           "value": "email",
           "isExpression": false,
           "asc": true,
@@ -2904,10 +2898,10 @@
       "with": "",
       "method": "btree",
       "concurrently": false,
-      "name": "booking_clients_email_idx",
+      "name": "booking_invitations_email_idx",
       "entityType": "indexes",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
     },
     {
       "nameExplicit": true,
@@ -2925,10 +2919,10 @@
       "with": "",
       "method": "btree",
       "concurrently": false,
-      "name": "booking_clients_user_idx",
+      "name": "booking_invitations_user_idx",
       "entityType": "indexes",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
     },
     {
       "nameExplicit": true,
@@ -3576,10 +3570,10 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "name": "booking_client_booking_id_booking_id_fkey",
+      "name": "booking_invitation_booking_id_booking_id_fkey",
       "entityType": "fks",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
     },
     {
       "nameExplicit": false,
@@ -3593,10 +3587,10 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
-      "name": "booking_client_user_id_user_id_fkey",
+      "name": "booking_invitation_user_id_user_id_fkey",
       "entityType": "fks",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
     },
     {
       "nameExplicit": false,
@@ -4014,9 +4008,9 @@
         "id"
       ],
       "nameExplicit": false,
-      "name": "booking_client_pkey",
+      "name": "booking_invitation_pkey",
       "schema": "public",
-      "table": "booking_client",
+      "table": "booking_invitation",
       "entityType": "pks"
     },
     {
@@ -4209,10 +4203,10 @@
         "role"
       ],
       "nullsNotDistinct": false,
-      "name": "booking_clients_booking_email_role_unique",
+      "name": "booking_invitations_booking_email_role_unique",
       "entityType": "uniques",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
     },
     {
       "nameExplicit": true,
@@ -4334,6 +4328,13 @@
       "table": "booking"
     },
     {
+      "value": "\"email\" = lower(\"email\")",
+      "name": "booking_invitation_email_lowercase",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "booking_invitation"
+    },
+    {
       "as": "PERMISSIVE",
       "for": "ALL",
       "roles": [
@@ -4365,9 +4366,9 @@
       "roles": [
         "app_user"
       ],
-      "using": "\"booking\".\"author_user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)",
+      "using": "exists (\n      select 1\n      from booking_invitation bc\n      where bc.booking_id = \"booking\".\"id\"\n        and bc.user_id = (select nullif(current_setting('app.user_id', true), '')::uuid)\n    )",
       "withCheck": null,
-      "name": "booking_read",
+      "name": "booking_invitee_read",
       "entityType": "policies",
       "schema": "public",
       "table": "booking"
@@ -4386,6 +4387,19 @@
       "table": "booking"
     },
     {
+      "as": "RESTRICTIVE",
+      "for": "ALL",
+      "roles": [
+        "app_user"
+      ],
+      "using": "\n      EXISTS (\n        SELECT 1\n        FROM public.\"user\"\n        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND email_verified = true\n      )\n    ",
+      "withCheck": null,
+      "name": "booking_session_user_is_verified",
+      "entityType": "policies",
+      "schema": "public",
+      "table": "booking"
+    },
+    {
       "as": "PERMISSIVE",
       "for": "ALL",
       "roles": [
@@ -4393,10 +4407,10 @@
       ],
       "using": "(select coalesce(current_setting('app.is_admin', true), '') = 'true')",
       "withCheck": "(select coalesce(current_setting('app.is_admin', true), '') = 'true')",
-      "name": "booking_client_admin",
+      "name": "booking_invitation_admin",
       "entityType": "policies",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
     },
     {
       "as": "PERMISSIVE",
@@ -4404,12 +4418,25 @@
       "roles": [
         "app_user"
       ],
-      "using": "\"booking_client\".\"user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)",
+      "using": "\"booking_invitation\".\"user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid) OR exists (\n    select 1 from \"booking\"\n    where \"booking\".\"id\" = \"booking_invitation\".\"booking_id\"\n      and \"booking\".\"author_user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n  )",
       "withCheck": null,
-      "name": "booking_client_read",
+      "name": "booking_invitation_read",
       "entityType": "policies",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
+    },
+    {
+      "as": "PERMISSIVE",
+      "for": "UPDATE",
+      "roles": [
+        "app_user"
+      ],
+      "using": "\"booking_invitation\".\"user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid) OR exists (\n    select 1 from \"booking\"\n    where \"booking\".\"id\" = \"booking_invitation\".\"booking_id\"\n      and \"booking\".\"author_user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n  )",
+      "withCheck": "\"booking_invitation\".\"user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid) OR exists (\n    select 1 from \"booking\"\n    where \"booking\".\"id\" = \"booking_invitation\".\"booking_id\"\n      and \"booking\".\"author_user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n  )",
+      "name": "booking_invitation_update",
+      "entityType": "policies",
+      "schema": "public",
+      "table": "booking_invitation"
     },
     {
       "as": "RESTRICTIVE",
@@ -4419,10 +4446,23 @@
       ],
       "using": "\n      NOT EXISTS (\n        SELECT 1\n        FROM public.\"user\"\n        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND banned = true\n      )\n    ",
       "withCheck": null,
-      "name": "booking_clients_not_banned",
+      "name": "booking_invitations_not_banned",
       "entityType": "policies",
       "schema": "public",
-      "table": "booking_client"
+      "table": "booking_invitation"
+    },
+    {
+      "as": "RESTRICTIVE",
+      "for": "ALL",
+      "roles": [
+        "app_user"
+      ],
+      "using": "\n      EXISTS (\n        SELECT 1\n        FROM public.\"user\"\n        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND email_verified = true\n      )\n    ",
+      "withCheck": null,
+      "name": "booking_invitation_session_user_is_verified",
+      "entityType": "policies",
+      "schema": "public",
+      "table": "booking_invitation"
     },
     {
       "as": "PERMISSIVE",
@@ -4472,6 +4512,19 @@
       "using": "\n      NOT EXISTS (\n        SELECT 1\n        FROM public.\"user\"\n        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND banned = true\n      )\n    ",
       "withCheck": null,
       "name": "location_not_banned",
+      "entityType": "policies",
+      "schema": "public",
+      "table": "location"
+    },
+    {
+      "as": "RESTRICTIVE",
+      "for": "ALL",
+      "roles": [
+        "app_user"
+      ],
+      "using": "\n      EXISTS (\n        SELECT 1\n        FROM public.\"user\"\n        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND email_verified = true\n      )\n    ",
+      "withCheck": null,
+      "name": "location_session_user_is_verified",
       "entityType": "policies",
       "schema": "public",
       "table": "location"

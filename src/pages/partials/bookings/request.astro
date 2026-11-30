@@ -64,7 +64,7 @@ const outcome = await useForm(input, {
   run: async ({
     locationId,
     location,
-    clientEmails,
+    inviteeEmails,
     authorUserId,
     start,
     end,
@@ -85,7 +85,7 @@ const outcome = await useForm(input, {
       throw new Error("must have an account and be logged in to use bookings");
 
     const invitations = await resolveClientLinks({
-      emails: clientEmails,
+      emails: inviteeEmails,
       //TODO needed when integrating User search
       // userIds: clientId ? [clientId] : [],
     });

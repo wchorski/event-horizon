@@ -1,5 +1,5 @@
-CREATE TYPE "booking_client_role" AS ENUM('client');--> statement-breakpoint
-CREATE TYPE "booking_client_status" AS ENUM('invited', 'accepted', 'declined');--> statement-breakpoint
+CREATE TYPE "booking_invitation_role" AS ENUM('client', 'vendor', 'coordinator');--> statement-breakpoint
+CREATE TYPE "booking_invitation_status" AS ENUM('invited', 'accepted', 'declined');--> statement-breakpoint
 CREATE TYPE "booking_status" AS ENUM('REQUESTED', 'CANCELED', 'DECLINED', 'HOLDING', 'ACCEPTED', 'POSTPONED');--> statement-breakpoint
 CREATE TYPE "integration_provider" AS ENUM('microsoft', 'google');--> statement-breakpoint
 CREATE TYPE "location_type" AS ENUM('PUBLIC', 'PRIVATE');--> statement-breakpoint
@@ -32,19 +32,21 @@ CREATE TABLE "booking_assignment" (
 	CONSTRAINT "booking_assignments_booking_id_user_id_unique" UNIQUE("booking_id","user_id")
 );
 --> statement-breakpoint
-CREATE TABLE "booking_client" (
+CREATE TABLE "booking_invitation" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7(),
 	"booking_id" uuid NOT NULL,
 	"email" text NOT NULL,
 	"user_id" uuid,
-	"role" "booking_client_role" DEFAULT 'client'::"booking_client_role" NOT NULL,
-	"status" "booking_client_status" DEFAULT 'invited'::"booking_client_status" NOT NULL,
+	"role" "booking_invitation_role" DEFAULT 'client'::"booking_invitation_role" NOT NULL,
+	"status" "booking_invitation_status" DEFAULT 'invited'::"booking_invitation_status" NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"claimed_at" timestamp,
-	CONSTRAINT "booking_clients_booking_email_role_unique" UNIQUE("booking_id","email","role")
+	"updated_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "booking_invitations_booking_email_role_unique" UNIQUE("booking_id","email","role"),
+	CONSTRAINT "booking_invitation_email_lowercase" CHECK ("email" = lower("email"))
 );
 --> statement-breakpoint
-ALTER TABLE "booking_client" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "booking_invitation" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "event" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7(),
 	"wp_post_id" integer CONSTRAINT "events_wp_post_id_unique" UNIQUE,
@@ -279,9 +281,8 @@ CREATE TABLE "verification" (
 );
 --> statement-breakpoint
 CREATE INDEX "bookings_author_idx" ON "booking" ("author_user_id");--> statement-breakpoint
-CREATE INDEX "booking_clients_booking_idx" ON "booking_client" ("booking_id");--> statement-breakpoint
-CREATE INDEX "booking_clients_email_idx" ON "booking_client" ("email");--> statement-breakpoint
-CREATE INDEX "booking_clients_user_idx" ON "booking_client" ("user_id");--> statement-breakpoint
+CREATE INDEX "booking_invitations_email_idx" ON "booking_invitation" ("email");--> statement-breakpoint
+CREATE INDEX "booking_invitations_user_idx" ON "booking_invitation" ("user_id");--> statement-breakpoint
 CREATE INDEX "events_location_id_idx" ON "event" ("location_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "events_subject_date_location_unique" ON "event" ("subject","date_civil","location_id");--> statement-breakpoint
 CREATE INDEX "integration_credentials_org_idx" ON "integration_credential" ("organization_id");--> statement-breakpoint
@@ -312,8 +313,8 @@ ALTER TABLE "booking" ADD CONSTRAINT "booking_event_id_event_id_fkey" FOREIGN KE
 ALTER TABLE "booking" ADD CONSTRAINT "booking_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "booking_assignment" ADD CONSTRAINT "booking_assignment_booking_id_booking_id_fkey" FOREIGN KEY ("booking_id") REFERENCES "booking"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "booking_assignment" ADD CONSTRAINT "booking_assignment_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "booking_client" ADD CONSTRAINT "booking_client_booking_id_booking_id_fkey" FOREIGN KEY ("booking_id") REFERENCES "booking"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "booking_client" ADD CONSTRAINT "booking_client_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE SET NULL;--> statement-breakpoint
+ALTER TABLE "booking_invitation" ADD CONSTRAINT "booking_invitation_booking_id_booking_id_fkey" FOREIGN KEY ("booking_id") REFERENCES "booking"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "booking_invitation" ADD CONSTRAINT "booking_invitation_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE SET NULL;--> statement-breakpoint
 ALTER TABLE "event" ADD CONSTRAINT "event_location_id_location_id_fkey" FOREIGN KEY ("location_id") REFERENCES "location"("id");--> statement-breakpoint
 ALTER TABLE "event" ADD CONSTRAINT "event_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "event" ADD CONSTRAINT "event_author_user_id_user_id_fkey" FOREIGN KEY ("author_user_id") REFERENCES "user"("id");--> statement-breakpoint
@@ -339,7 +340,12 @@ ALTER TABLE "team_member" ADD CONSTRAINT "team_member_team_id_team_id_fkey" FORE
 ALTER TABLE "team_member" ADD CONSTRAINT "team_member_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
 CREATE POLICY "booking_admin" ON "booking" AS PERMISSIVE FOR ALL TO "app_user" USING ((select coalesce(current_setting('app.is_admin', true), '') = 'true')) WITH CHECK ((select coalesce(current_setting('app.is_admin', true), '') = 'true'));--> statement-breakpoint
 CREATE POLICY "booking_author" ON "booking" AS PERMISSIVE FOR ALL TO "app_user" USING ("booking"."author_user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid)) WITH CHECK ("booking"."author_user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid));--> statement-breakpoint
-CREATE POLICY "booking_read" ON "booking" AS PERMISSIVE FOR SELECT TO "app_user" USING ("booking"."author_user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid));--> statement-breakpoint
+CREATE POLICY "booking_invitee_read" ON "booking" AS PERMISSIVE FOR SELECT TO "app_user" USING (exists (
+      select 1
+      from booking_invitation bc
+      where bc.booking_id = "booking"."id"
+        and bc.user_id = (select nullif(current_setting('app.user_id', true), '')::uuid)
+    ));--> statement-breakpoint
 CREATE POLICY "booking_not_banned" ON "booking" AS RESTRICTIVE FOR ALL TO "app_user" USING (
       NOT EXISTS (
         SELECT 1
@@ -348,14 +354,43 @@ CREATE POLICY "booking_not_banned" ON "booking" AS RESTRICTIVE FOR ALL TO "app_u
         AND banned = true
       )
     );--> statement-breakpoint
-CREATE POLICY "booking_client_admin" ON "booking_client" AS PERMISSIVE FOR ALL TO "app_user" USING ((select coalesce(current_setting('app.is_admin', true), '') = 'true')) WITH CHECK ((select coalesce(current_setting('app.is_admin', true), '') = 'true'));--> statement-breakpoint
-CREATE POLICY "booking_client_read" ON "booking_client" AS PERMISSIVE FOR SELECT TO "app_user" USING ("booking_client"."user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid));--> statement-breakpoint
-CREATE POLICY "booking_clients_not_banned" ON "booking_client" AS RESTRICTIVE FOR ALL TO "app_user" USING (
+CREATE POLICY "booking_session_user_is_verified" ON "booking" AS RESTRICTIVE FOR ALL TO "app_user" USING (
+      EXISTS (
+        SELECT 1
+        FROM public."user"
+        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)
+        AND email_verified = true
+      )
+    );--> statement-breakpoint
+CREATE POLICY "booking_invitation_admin" ON "booking_invitation" AS PERMISSIVE FOR ALL TO "app_user" USING ((select coalesce(current_setting('app.is_admin', true), '') = 'true')) WITH CHECK ((select coalesce(current_setting('app.is_admin', true), '') = 'true'));--> statement-breakpoint
+CREATE POLICY "booking_invitation_read" ON "booking_invitation" AS PERMISSIVE FOR SELECT TO "app_user" USING ("booking_invitation"."user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid) OR exists (
+    select 1 from "booking"
+    where "booking"."id" = "booking_invitation"."booking_id"
+      and "booking"."author_user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+  ));--> statement-breakpoint
+CREATE POLICY "booking_invitation_update" ON "booking_invitation" AS PERMISSIVE FOR UPDATE TO "app_user" USING ("booking_invitation"."user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid) OR exists (
+    select 1 from "booking"
+    where "booking"."id" = "booking_invitation"."booking_id"
+      and "booking"."author_user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+  )) WITH CHECK ("booking_invitation"."user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid) OR exists (
+    select 1 from "booking"
+    where "booking"."id" = "booking_invitation"."booking_id"
+      and "booking"."author_user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+  ));--> statement-breakpoint
+CREATE POLICY "booking_invitations_not_banned" ON "booking_invitation" AS RESTRICTIVE FOR ALL TO "app_user" USING (
       NOT EXISTS (
         SELECT 1
         FROM public."user"
         WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)
         AND banned = true
+      )
+    );--> statement-breakpoint
+CREATE POLICY "booking_invitation_session_user_is_verified" ON "booking_invitation" AS RESTRICTIVE FOR ALL TO "app_user" USING (
+      EXISTS (
+        SELECT 1
+        FROM public."user"
+        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)
+        AND email_verified = true
       )
     );--> statement-breakpoint
 CREATE POLICY "location_admin" ON "location" AS PERMISSIVE FOR ALL TO "app_user" USING ((select coalesce(current_setting('app.is_admin', true), '') = 'true')) WITH CHECK ((select coalesce(current_setting('app.is_admin', true), '') = 'true'));--> statement-breakpoint
@@ -367,5 +402,13 @@ CREATE POLICY "location_not_banned" ON "location" AS RESTRICTIVE FOR ALL TO "app
         FROM public."user"
         WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)
         AND banned = true
+      )
+    );--> statement-breakpoint
+CREATE POLICY "location_session_user_is_verified" ON "location" AS RESTRICTIVE FOR ALL TO "app_user" USING (
+      EXISTS (
+        SELECT 1
+        FROM public."user"
+        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)
+        AND email_verified = true
       )
     );

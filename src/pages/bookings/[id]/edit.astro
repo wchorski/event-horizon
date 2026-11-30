@@ -34,7 +34,6 @@ if (!user) {
     status: 404,
   });
 }
-console.log({ localsUserId: user.id });
 
 const { booking, locations } = await Astro.locals.rls(async (tx) => {
   const booking = await tx.query.booking.findFirst({
@@ -159,13 +158,20 @@ if (!isAuthor)
           value={locationId}
           options={locationOptions}
         />
+        <!-- TODO create new location fieldset -->
         <TextareaField
           {formId}
-          name="clientEmails"
+          name="inviteeEmails"
+          label="Invitation Email List"
           value={invitations.flatMap((usr) => usr.email).join(", ")}
         />
         <TextareaField {formId} name="notes" value={notes} />
-        <TextareaField {formId} name="secretNotes" value={secretNotes} />
+        <TextareaField
+          {formId}
+          name="secretNotes"
+          label="Secret notes only for Vendors"
+          value={secretNotes}
+        />
 
         <fieldset>
           <legend>Connect Timeline by ID</legend>

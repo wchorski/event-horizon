@@ -318,6 +318,11 @@ export const makeUsername = (first: string, last: string) => {
 //   return new Date(adjusted);
 // }
 
+export function wallTimeToDate(pdt: Temporal.PlainDateTime, timeZone: string): Date {
+  const zdt = pdt.toZonedDateTime(timeZone, { disambiguation: "reject" });
+  return new Date(zdt.epochMilliseconds);
+}
+
 export function toLocalDateTimeInput(
   date: Date,
   timeZone?: string

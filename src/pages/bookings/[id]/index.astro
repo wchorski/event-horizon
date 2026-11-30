@@ -66,8 +66,16 @@ if (!booking) {
   return new Response(null, { status: 404 });
 }
 
-const { start, status, end, invitations, notes, location, authorUserId } =
-  booking;
+const {
+  start,
+  status,
+  end,
+  invitations,
+  notes,
+  secretNotes,
+  location,
+  authorUserId,
+} = booking;
 const summary = bookingSummary(booking, invitations);
 // const locations = await crud.locations.readMany(session);
 const isAuthor = user.id === authorUserId;
@@ -91,6 +99,7 @@ const isInvitee = invitations.flatMap((c) => c.id).includes(user.id);
               id={fieldId("booking-select", "status")}
               formId="booking-select"
               name="status"
+              label="Update Status"
               value={status}
               options={BOOKING_STATUSES.map((s) => ({
                 value: s,
@@ -99,9 +108,7 @@ const isInvitee = invitations.flatMap((c) => c.id).includes(user.id);
               class:list={[status]}
               hx-post={`/partials/bookings/${id}/status`}
               hx-swap="outerHTML"
-              hx-target-error={
-                "#" + fieldErrorId("booking-select", "status")
-              }
+              hx-target-error={"#" + fieldErrorId("booking-select", "status")}
             />
           ) : null}
         </dt>
@@ -166,6 +173,7 @@ const isInvitee = invitations.flatMap((c) => c.id).includes(user.id);
                   id={fieldId("booking-invite-select", "status")}
                   formId="booking-invite-select"
                   name="status"
+                  label="Update Confirmation"
                   value={invite.status}
                   options={BOOKING_INVITATION_STATUSES.map((s) => ({
                     value: s,
@@ -197,6 +205,7 @@ const isInvitee = invitations.flatMap((c) => c.id).includes(user.id);
           <ArticleOfUserInfo user={user} />
         ))} -->
       <p class="notes">{notes}</p>
+      {isAuthor ? <p class="notes callout">{secretNotes ?? "no-secret-notes"}</p> : null}
     </div>
   </main>
 </BaseLayout>

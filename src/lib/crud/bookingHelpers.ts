@@ -1,44 +1,68 @@
 // lib/bookingsHelpers.ts
 
 import { db } from "@db/db";
+import { Temporal } from "@js-temporal/polyfill";
 import {
   booking as Booking,
   bookingInvitation as BookingInvitation,
   location as Location,
 } from "@db/schema";
 import { user as User } from "@db/auth-schema";
-import { BadRequestError, NotFoundError } from "@lib/errors";
+import { BadRequestError, NotFoundError, ValidationError } from "@lib/errors";
 import { or, inArray, and, eq, type InferInsertModel } from "drizzle-orm";
 import type { Tx } from "@db/with-user";
+import type { BookingInsert, LocationInsert } from "@ty/Schema";
+import { wallTimeToDate } from "@lib/formatters";
 
-export async function resolveLocation(
+// export async function resolveLocation(
+//   locationId: string | null,
+//   location?: /* your location insert type */ any,
+// ): Promise<string | undefined> {
+//   if (locationId) return locationId;
+//   if (!location) return undefined;
+
+//   const [created] = await db
+//     .insert(Location)
+//     .values(location)
+//     .returning({ id: Location.id });
+
+//   return created?.id;
+// }
+
+async function resolveLocation(
+  tx: Tx,
   locationId: string | null,
-  location?: /* your location insert type */ any,
-): Promise<string | undefined> {
-  if (locationId) return locationId;
-  if (!location) return undefined;
+  insert: LocationInsert | undefined,
+) {
+  if (locationId) {
+    const [existing] = await tx
+      .select()
+      .from(Location)
+      .where(eq(Location.id, locationId));
+    if (!existing) throw new NotFoundError("Location not found");
+    return existing;
+  }
 
-  const [created] = await db
-    .insert(Location)
-    .values(location)
-    .returning({ id: Location.id });
+  if (!insert) throw new NotFoundError("Location not found");
 
-  return created?.id;
+  const [created] = await tx.insert(Location).values(insert).returning();
+  if (!created) throw new Error("Location not created");
+  return created;
 }
 
-const MAX_CLIENTS = 10;
+const MAX_INVITATIONS = 10;
 
-type ClientSources = {
+type InvitationSources = {
   emails?: string[]; // already validated by zod
   userIds?: string[]; // from the combobox
 };
 
-export type ResolvedClient = { email: string; userId: string | null };
+export type ResolvedInvitation = { email: string; userId: string | null };
 
-export async function resolveClientLinks({
+export async function resolveInvitationLinks({
   emails = [],
   userIds = [],
-}: ClientSources): Promise<ResolvedClient[]> {
+}: InvitationSources): Promise<ResolvedInvitation[]> {
   const normalized = [...new Set(emails.map((e) => e.trim().toLowerCase()))];
   const ids = [...new Set(userIds)];
 
@@ -71,7 +95,7 @@ export async function resolveClientLinks({
   const byEmail = new Map(found.map((u) => [u.email.toLowerCase(), u]));
 
   // the Map dedupes: a picked user whose email was also typed collapses to one entry
-  const result = new Map<string, ResolvedClient>();
+  const result = new Map<string, ResolvedInvitation>();
 
   for (const email of normalized) {
     const u = byEmail.get(email);
@@ -84,8 +108,10 @@ export async function resolveClientLinks({
     result.set(email, { email, userId: linkable(u) ? u.id : null });
   }
 
-  if (result.size > MAX_CLIENTS) {
-    throw new BadRequestError(`You can invite up to ${MAX_CLIENTS} invitations`);
+  if (result.size > MAX_INVITATIONS) {
+    throw new BadRequestError(
+      `You can invite up to ${MAX_INVITATIONS} invitations`,
+    );
   }
 
   return [...result.values()];
@@ -98,38 +124,31 @@ type CreateBookingInput = {
   location?: Omit<typeof Location.$inferInsert, "authorUserId">;
   invitations?: InvitationInput[];
   authorUserId: string;
-  // client_id?: string;
-  start: Date;
-  end: Date;
+  start: Temporal.PlainDateTime;
+  end: Temporal.PlainDateTime;
   notes?: string;
 };
 
 export async function createBooking(tx: Tx, input: CreateBookingInput) {
   // 1. location
-  const locationId =
-    input.locationId ??
-    (input.location
-      ? (
-          await tx
-            .insert(Location)
-            .values({
-              ...input.location,
-              authorUserId: input.authorUserId,
-            })
-            .returning({ id: Location.id })
-        )[0]?.id
-      : undefined);
+  const location = await resolveLocation(
+    tx,
+    input.locationId,
+    input.location
+      ? { ...input.location, authorUserId: input.authorUserId }
+      : undefined,
+  );
 
   // 2. booking
   const [booking] = await tx
     .insert(Booking)
     .values({
-      start: input.start,
-      end: input.end,
+      start: wallTimeToDate(input.start, location.timezone),
+      end: wallTimeToDate(input.end, location.timezone),
       notes: input.notes,
       status: "REQUESTED",
       authorUserId: input.authorUserId,
-      locationId,
+      locationId: location.id,
     })
     .returning();
 
@@ -153,8 +172,8 @@ export async function createBooking(tx: Tx, input: CreateBookingInput) {
   return booking;
 }
 
-// What resolveClientLinks returns (adjust to match your actual return type)
-export type ClientLink = {
+// What resolveInvitationLinks returns (adjust to match your actual return type)
+export type InvitationLink = {
   email: string;
   userId?: string | null; // set when the email matches an existing user
 };
@@ -172,51 +191,43 @@ type LocationChange =
 export type UpdateBookingInput = LocationChange &
   Omit<
     InferInsertModel<typeof Booking>,
-    "id" | "authorUserId" | "createdAt" | "updatedAt"
+    "id" | "authorUserId" | "createdAt" | "updatedAt" | "start" | "end"
   > & {
     editorUserId: string;
-    invitations?: ResolvedClient[]
+    start: Temporal.PlainDateTime;
+    end: Temporal.PlainDateTime;
+    invitations?: ResolvedInvitation[];
   };
-// export type UpdateBookingInput = LocationChange & {
-//   editorUserId: string;
-//   start?: Date;
-//   end?: Date;
-//   notes?: string | null;
-//   secretNotes?: string | null;
-//   invitations?: ClientLink[];
-// };
+
 export async function updateBooking(
   tx: Tx,
   id: string,
   input: UpdateBookingInput,
 ) {
   // 1. location: insert a new one rather than mutating a shared row
-  let locationId = input.locationId;
-  if (locationId === undefined && input.location) {
-    const [loc] = await tx
-      .insert(Location)
-      .values({ ...input.location, authorUserId: input.editorUserId })
-      .returning({ id: Location.id });
-    locationId = loc.id;
-  }
+  const location = await resolveLocation(
+    tx,
+    input.locationId ?? null,
+    input.location
+      ? { ...input.location, authorUserId: input.editorUserId }
+      : undefined,
+  );
 
   // 2. booking: undefined fields are skipped by drizzle
-  const patch = {
-    start: input.start,
-    end: input.end,
+  const patch: Partial<BookingInsert> = {
+    start: wallTimeToDate(input.start, location.timezone),
+    end: wallTimeToDate(input.end, location.timezone),
     notes: input.notes,
     secretNotes: input.secretNotes,
-    locationId,
+    locationId: location.id,
     status: input.status,
   };
   const hasChanges = Object.values(patch).some((v) => v !== undefined);
 
-  console.log({ updateBooking_id: id });
-  console.log({ patch });
   const [booking] = hasChanges
     ? await tx.update(Booking).set(patch).where(eq(Booking.id, id)).returning()
     : await tx.select().from(Booking).where(eq(Booking.id, id));
-  console.log({ booking });
+
   if (!booking) throw new NotFoundError("Booking not found");
 
   // 3. invitations: undefined = leave alone, [] = remove all

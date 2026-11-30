@@ -1,3 +1,5 @@
+// lib/validate
+import { Temporal } from "@js-temporal/polyfill";
 import { z, type ZodType } from "astro/zod";
 import { normalizePhoneToE164Manual, slugify } from "@lib/formatters";
 import {
@@ -8,23 +10,16 @@ import {
 } from "@db/enums";
 import { encryptSecret } from "@lib/auth/secretBox";
 
-const datetimeLocalToDate = z
+const datetimeLocal = z
   .string()
   .min(1, "Required")
   .transform((val, ctx) => {
-    // val looks like "2027-12-31T14:50" (datetime-local input format)
-    const withSeconds = val.length === 16 ? `${val}:00` : val; // handle missing seconds
-    const date = new Date(`${withSeconds}.000Z`);
-
-    if (Number.isNaN(date.getTime())) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Invalid date/time",
-      });
+    try {
+      return Temporal.PlainDateTime.from(val, { overflow: "reject" });
+    } catch {
+      ctx.addIssue({ code: "custom", message: "Invalid date/time" });
       return z.NEVER;
     }
-
-    return date;
   });
 
 const uuidv7OptionalNull = z.preprocess((val) => {
@@ -35,8 +30,8 @@ const uuidv7OptionalNull = z.preprocess((val) => {
 const bookingValidation = z.object({
   id: z.uuidv7(),
   // Don't reach for z.coerce.date() here — it runs values through new Date(value) directly
-  start: datetimeLocalToDate,
-  end: datetimeLocalToDate,
+  start: datetimeLocal,
+  end: datetimeLocal,
   notes: z.string(),
   status: z.enum(BOOKING_STATUSES),
   location_id: uuidv7OptionalNull,
@@ -154,7 +149,6 @@ export const validate = {
       z.url({ protocol: /^https?$/ }).optional(),
     ),
   }),
-  datetimeLocalToDate,
   id: z.uuidv7(),
   bookingStatus: z.enum(BOOKING_STATUSES),
   integrationProvider: z.enum(INTEGRATION_PROVIDERS),
@@ -489,7 +483,7 @@ const optionalUser = z.preprocess(
 const MAX_CLIENTS = 10;
 const emailSchema = z.string().email();
 
-export const clientEmails = z
+export const inviteeEmails = z
   .string()
   .optional()
   .transform((raw, ctx) => {
@@ -504,13 +498,19 @@ export const clientEmails = z
     ];
 
     if (emails.length > MAX_CLIENTS) {
-      ctx.addIssue({ code: "custom", message: `You can invite up to ${MAX_CLIENTS} clients` });
+      ctx.addIssue({
+        code: "custom",
+        message: `You can invite up to ${MAX_CLIENTS} clients`,
+      });
       return z.NEVER;
     }
 
     const invalid = emails.filter((e) => !emailSchema.safeParse(e).success);
     if (invalid.length) {
-      ctx.addIssue({ code: "custom", message: `Not a valid email: ${invalid.join(", ")}` });
+      ctx.addIssue({
+        code: "custom",
+        message: `Not a valid email: ${invalid.join(", ")}`,
+      });
       return z.NEVER;
     }
 
@@ -518,26 +518,26 @@ export const clientEmails = z
   });
 
 export const validateBookingUpdate = z.object({
-  start: datetimeLocalToDate,
-    end: datetimeLocalToDate,
-    notes: z.string().optional(),
-    secretNotes: z.string().optional(),
-    status: z.enum(BOOKING_STATUSES),
-    clientEmails: clientEmails,
-    locationId: uuidv7OrNullFromForm,
-    location: optionalLocation,
-    timelineId: uuidv7OrNullFromForm,
-})
+  start: datetimeLocal,
+  end: datetimeLocal,
+  notes: z.string().optional(),
+  secretNotes: z.string().optional(),
+  status: z.enum(BOOKING_STATUSES),
+  inviteeEmails: inviteeEmails,
+  locationId: uuidv7OrNullFromForm,
+  location: optionalLocation,
+  timelineId: uuidv7OrNullFromForm,
+});
 
 export const validateBookingRequest = z
   .object({
-    start: datetimeLocalToDate,
-    end: datetimeLocalToDate,
+    start: datetimeLocal,
+    end: datetimeLocal,
     notes: z.string().optional(),
     // status: z.enum(BOOKING_STATUSES),
     authorUserId: z.uuidv7(),
     // clientId: uuidv7OrNullFromForm,
-    clientEmails: clientEmails,
+    inviteeEmails: inviteeEmails,
     user: optionalUser,
     locationId: uuidv7OrNullFromForm,
     timelineId: uuidv7OrNullFromForm,
@@ -576,7 +576,7 @@ export const validateBookingRequest = z
     //   });
     // }
 
-    if (data.end < data.start) {
+    if (Temporal.PlainDateTime.compare(data.end, data.start) <= 0) {
       ctx.addIssue({
         code: "custom",
         path: ["end"],

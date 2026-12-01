@@ -99,8 +99,7 @@ if (Astro.request.method === "POST" && state === "ready") {
   }
 
   const toVerify = `${thisPathname}?view=verify`;
-  console.log({ intent });
-  console.log({ form: formData });
+  
   switch (intent) {
     case "signup": {
       const out = await useForm(formData, {
@@ -148,7 +147,7 @@ if (Astro.request.method === "POST" && state === "ready") {
       if (!user?.emailVerified || user.email.toLowerCase() !== inviteEmail) {
         return new Response("Forbidden", { status: 403 });
       }
-      console.log({ form: formData });
+      
       const out = await useForm(formData, {
         run: async () => {
           try {

@@ -10,9 +10,17 @@ import {
   memberRoleEnum,
   assignmentsRoleEnum,
   timeline as Timeline,
+  meetingPacket as MeetingPacket
 } from "@db/schema";
 
-import {user as User, organization as Organization, account as Account, member as Member, team as Team } from "@db/auth-schema"
+import {
+  user as User,
+  organization as Organization,
+  account as Account,
+  member as Member,
+  team as Team,
+  teamMember as TeamMember,
+} from "@db/auth-schema";
 
 export const models = {
   locations: Location,
@@ -60,6 +68,8 @@ export type MemberInsert = typeof Member.$inferInsert;
 export type MemberSelect = typeof Member.$inferSelect;
 export type TeamInsert = typeof Team.$inferInsert;
 export type TeamSelect = typeof Team.$inferSelect;
+export type TeamMemberInsert = typeof TeamMember.$inferInsert;
+export type TeamMemberSelect = typeof TeamMember.$inferSelect;
 export type AccountInsert = typeof Account.$inferSelect;
 export type AccountSelect = typeof Account.$inferSelect;
 export type UserCreditSelect = {

@@ -1,35 +1,34 @@
 ---
 // pages/org/:organization_slug/documents
-import type { Event } from "@microsoft/microsoft-graph-types";
+import type { Event as OutlookEvent } from "@microsoft/microsoft-graph-types";
 import type { DriveItem } from "@microsoft/microsoft-graph-types";
 import { msAuthentication } from "@lib/auth/msAuthentication";
 import { parseDriveCrumbs } from "@lib/driveNav";
 import Breadcrumbs from "@components/Breadcrumbs.astro";
 import DriveItemsTable from "@components/DriveItemsTable.astro";
-import SubmitButton from "@components/form/SubmitButton.astro";
-import InputField from "@components/form/InputField.astro";
 import { isDayFolder } from "@lib/dayFolderCheck";
 import { db } from "@db/db";
-import { and, eq } from "drizzle-orm";
-import { integrationCredential as IntegrationCredential, meetingPacket as MeetingPacket } from "@db/schema";
-import { organization as Organization} from "@db/auth-schema";
+import { eq } from "drizzle-orm";
+import { meetingPacket as MeetingPacket } from "@db/schema";
 import { GraphApiError, msGraphFetch } from "@lib/microsoft/msGraphFetch";
-import { prettyDateToLocale } from "@lib/formatters";
 import {
   createCalendarDraft,
   outlookTimeZoneHeader,
   resolveMeetingTimeZone,
 } from "@lib/calendarFactory";
-import { NotFoundError } from "@lib/errors";
 import { decryptSecret } from "@lib/auth/secretBox";
 import { PLACEHOLDER_BODY } from "@lib/microsoft/outlookPacketLink";
 import OrgMemberPageLayout from "@layouts/OrgMemberPageLayout.astro";
 import { buildDriveHref } from "@lib/driveNav";
 import { auth } from "@lib/auth";
 import OutlookCalendarForm from "@components/form/OutlookCalendarForm.astro";
-import { filterDriveItemsByTeam } from "@lib/filterDriveItems";
 import FormCard from "@components/form/FormCard.astro";
 import CalendarEventArticle from "@components/articles/CalendarEventArticle.astro";
+import type { OutlookCalendarEvent } from "@ty/Event";
+import {
+  DOCUMENT_PARENT_FOLDERS,
+  type DocumentParentFolderName,
+} from "@db/enums";
 
 const { DOMAIN_URL } = import.meta.env;
 
@@ -84,18 +83,16 @@ if (!sharepointDriveId || !sharepointSiteId || !mailboxUserEmail)
 
 // TODO don't hardcode this when supporting future integrations (or native?)
 const integrationCredential = await db.query.integrationCredential.findFirst({
-  // where: and(
-  //   eq(IntegrationCredential.organizationId, organization.id),
-  //   eq(IntegrationCredential.provider, "microsoft"),
-  // ),
   where: {
     organizationId: organization.id,
-    provider: 'microsoft'
-  }
+    provider: "microsoft",
+  },
 });
 if (!integrationCredential) {
   const msg = `❌ ${"microsoft"} integration is not setup. Use the Integration Form`;
-  return Astro.redirect(`/org/${organization.slug}?msg=${encodeURIComponent(msg)}`);
+  return Astro.redirect(
+    `/org/${organization.slug}?msg=${encodeURIComponent(msg)}`,
+  );
   // return new Response(msg, {status: 401});
 }
 
@@ -112,7 +109,7 @@ const integrationSecret = decryptSecret(
 const basePath = `/org/${organization_slug}/documents/`;
 let parentFolderId = null;
 let packet = null;
-let outlookEvent = null;
+let outlookEvent: OutlookEvent | null = null;
 let isDayFldr = false;
 
 // Current folder comes from the URL; no itemId means "at the root"
@@ -142,14 +139,14 @@ try {
   packet = folderId
     ? await db.query.meetingPacket.findFirst({
         where: {
-          sharepointFolderId: folderId
-        }
+          sharepointFolderId: folderId,
+        },
       })
     : null;
 
   if (packet?.outlookEventId) {
     try {
-      outlookEvent = await msGraphFetch<Event>(
+      outlookEvent = await msGraphFetch<OutlookEvent>(
         organization.id,
         `/users/${mailboxUserEmail}/events/${packet.outlookEventId}`,
         { method: "GET", headers: outlookTimeZoneHeader(meetingTimeZone) },
@@ -222,7 +219,7 @@ try {
     const text = await res.text();
     throw new Error(`Request failed: ${res.status} ${res.statusText}\n${text}`);
   }
-  const DEPT_PARENTS = ["PREPERATIONS", "PUBLISHED"];
+
   const isOrgAdmin = ["owner", "admin"].includes(member.role);
   const teamNames = new Set(teams?.map((t) => t.name) ?? []);
 
@@ -233,8 +230,9 @@ try {
   const rawPath = rawItems[0]?.parentReference?.path ?? "";
   const afterRoot = rawPath.split("root:")[1] ?? "";
   const parts = afterRoot.split("/").filter(Boolean).map(decodeURIComponent);
-
-  const anchor = parts.findIndex((p) => DEPT_PARENTS.includes(p));
+  const anchor = parts.findIndex((p) =>
+    DOCUMENT_PARENT_FOLDERS.includes(p as DocumentParentFolderName),
+  );
   const workingDir = anchor >= 0 ? parts[anchor] : null;
   const department = anchor >= 0 ? (parts[anchor + 1] ?? null) : null;
   const year = anchor >= 0 ? (parts[anchor + 2] ?? null) : null;
@@ -249,7 +247,7 @@ try {
     );
   }
 
-  // 2. Soft filter: listing PUBLISHED/PREPERATIONS itself, hide other departments
+  // 2. Soft filter: listing PUBLISHED/PREPARATIONS itself, hide other departments
   const atDepartmentLevel = anchor >= 0 && parts.length === anchor + 1;
   items =
     !isOrgAdmin && atDepartmentLevel
@@ -305,50 +303,74 @@ const { success: canPublishPackets } = await auth.api.hasPermission({
     permissions: { packet: ["publish"] },
   },
 });
+const { success: canCreateCalendar } = await auth.api.hasPermission({
+  headers: Astro.request.headers,
+  body: {
+    organizationId: organization.id, // be explicit rather than relying on the "active" org
+    permissions: { calendar: ["create", "update"] },
+  },
+});
 ---
 
 <OrgMemberPageLayout title={organization.name + " | Documents"}>
   <div data-layout="content">
     {msg ? <p class="callout warning">{msg}</p> : null}
-    {
-      isDayFldr && !isPublishFolder ? (
-        <>
-          <section class="flex gap-m">
-            {packet?.outlookEventId && outlookEvent ? (
-              <div class="scene" data-flip data-editing="false">
-                <div class="card">
-                  <div class="face front">
-                    <CalendarEventArticle {outlookEvent} />
-                    <button type="button" class="flip-btn edit" data-flip-to="true">
+    {isDayFldr && !isPublishFolder ? (
+      <>
+        <section class="flex gap-m">
+          {packet?.outlookEventId && outlookEvent ? (
+            <div class="scene" data-flip data-editing="false">
+              <div class="card">
+                <div class="face front">
+                  <CalendarEventArticle {outlookEvent} />
+                  {canCreateCalendar ? (
+                    <button
+                      type="button"
+                      class="flip-btn edit"
+                      data-flip-to="true"
+                    >
                       Edit
                     </button>
-                  </div>
+                  ) : null}
+                </div>
 
-                  <div class="face back" inert>
-                    <OutlookCalendarForm
-                      {outlookEvent}
-                      {calendarDraft}
-                      {packet}
-                      organizationSlug={organization.slug}
-                      {parentFolderId}
-                    />
-                    <button type="button" class="flip-btn" data-flip-to="false">
-                      Cancel
-                    </button>
-                  </div>
+                <div class="face back" inert>
+                  <OutlookCalendarForm
+                    {outlookEvent}
+                    {calendarDraft}
+                    {packet}
+                    organizationSlug={organization.slug}
+                    {parentFolderId}
+                  />
+                  <button type="button" class="flip-btn" data-flip-to="false">
+                    Cancel
+                  </button>
                 </div>
               </div>
-            ) : (
-              <OutlookCalendarForm
-                {outlookEvent}
-                {calendarDraft}
-                {packet}
-                organizationSlug={organization.slug}
-                {parentFolderId}
-              />
-            )}
+            </div>
+          ) : (
+            <OutlookCalendarForm
+              {outlookEvent}
+              {calendarDraft}
+              {packet}
+              organizationSlug={organization.slug}
+              {parentFolderId}
+            />
+          )}
 
-            {/* TODO make this flippable card with edit on the back */}
+          <div>
+            {packet?.publishedFileUrl && (
+              <p id="published-packet-link">
+                View published packet{" "}
+                <a
+                  href={packet.publishedFileUrl}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  {packet.publishedFileUrl.split("/").pop()}
+                </a>
+              </p>
+            )}
             {canPublishPackets ? (
               <FormCard
                 id="pdf-packet-builder"
@@ -357,23 +379,11 @@ const { success: canPublishPackets } = await auth.api.hasPermission({
               >
                 <h2>PDF Packet Builder</h2>
                 {/* <input type="hidden" name="folderId" value={parentFolderId} /> */}
-
-                {packet?.publishedFileUrl && (
-                  <p id="published-packet-link">
-                    View published packet{" "}
-                    <a
-                      href={packet.publishedFileUrl}
-                      target="_blank"
-                      rel="noopener"
-                    >
-                      {packet.publishedFileUrl.split("/").pop()}
-                    </a>
-                  </p>
-                )}
               </FormCard>
             ) : null}
-          </section>
-          {/* <form
+          </div>
+        </section>
+        {/* <form
                 class="card"
                 hx-post={`/org/${organization.slug}/partials/pdf-packet-builder`}
                 hx-swap="outerHTML"
@@ -398,19 +408,34 @@ const { success: canPublishPackets } = await auth.api.hasPermission({
                 ) : null}
                 <SubmitButton text="Generate New Packet" />
               </form> */}
-        </>
-      ) : null
-    }
+      </>
+    ) : null}
     <hr />
     {error && <p style="color: red;">Error: {error}</p>}
     <Breadcrumbs crumbs={crumbs} basePath={basePath} />
-    {
-      !error && (
-        <DriveItemsTable items={items} crumbs={crumbs} basePath={basePath} />
-      )
-    }
+    {!error && (
+      <DriveItemsTable items={items} crumbs={crumbs} basePath={basePath} />
+    )}
   </div>
 </OrgMemberPageLayout>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-flip]").forEach((root) => {
+    const front = root.querySelector<HTMLElement>(".front")!;
+    const back = root.querySelector<HTMLElement>(".back")!;
+
+    root.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>(
+        "[data-flip-to]",
+      );
+      if (!btn) return;
+      const editing = btn.dataset.flipTo === "true";
+      root.dataset.editing = String(editing);
+      front.inert = editing; // the face pointing away can't be focused or clicked
+      back.inert = !editing;
+    });
+  });
+</script>
 
 <style>
   .scene {
@@ -418,7 +443,7 @@ const { success: canPublishPackets } = await auth.api.hasPermission({
   }
 
   .card {
-    display: grid;                 /* both faces share one cell, so height = taller face */
+    display: grid; /* both faces share one cell, so height = taller face */
     transform-style: preserve-3d;
     transition: transform 600ms cubic-bezier(0.4, 0.2, 0.2, 1);
   }
@@ -450,22 +475,8 @@ const { success: canPublishPackets } = await auth.api.hasPermission({
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .card { transition: none; }
+    .card {
+      transition: none;
+    }
   }
 </style>
-
-<script>
-  document.querySelectorAll<HTMLElement>("[data-flip]").forEach((root) => {
-    const front = root.querySelector<HTMLElement>(".front")!;
-    const back = root.querySelector<HTMLElement>(".back")!;
-
-    root.addEventListener("click", (e) => {
-      const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-flip-to]");
-      if (!btn) return;
-      const editing = btn.dataset.flipTo === "true";
-      root.dataset.editing = String(editing);
-      front.inert = editing;   // the face pointing away can't be focused or clicked
-      back.inert = !editing;
-    });
-  });
-</script>

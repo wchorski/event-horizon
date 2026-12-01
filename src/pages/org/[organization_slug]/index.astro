@@ -50,16 +50,21 @@ const { members, total: memberTotal } = await auth.api.listMembers({
   // This endpoint requires session cookies.
   headers,
 });
-let invites = [];
-if (isAdmin) {
-  invites = await auth.api.listInvitations({
+
+type Invitations = Awaited<ReturnType<typeof auth.api.listInvitations>>;
+
+const getInvites = async (): Promise<Invitations> => {
+  if (!isAdmin) return [];
+
+  return auth.api.listInvitations({
     query: {
-      organizationId: organization.id, // An optional ID of the organization to list invitations for. If not provided, will default to the user's active organization.
+      organizationId: organization.id,
     },
-    // This endpoint requires session cookies.
     headers,
   });
-}
+};
+
+const invites = await getInvites()
 
 const ctx = await auth.$context;
 

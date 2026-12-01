@@ -26,7 +26,7 @@ const status = Astro.url.searchParams.get("status");
 const foundUser = await getUserDashboard(user.id);
 if (!foundUser) return new Response("User Not Found", { status: 404 });
 
-const { authoredBookings, authoredLocations, clientBookings } = foundUser;
+const { authoredBookings, authoredLocations, invitationBookings } = foundUser;
 
 // TODO don't fetch ALL locations. maybe use a join?
 // const { bookings, locations, totalPages } = await getBookingsPage({
@@ -56,7 +56,7 @@ const { authoredBookings, authoredLocations, clientBookings } = foundUser;
       <h2>Upcoming Gigs</h2>
       <BookingsManagementTable rows={authoredBookings} orgSlug={'org-not-integrated-yet'} />
       <h2>Bookings</h2>
-      <BookingsManagementTable rows={clientBookings} orgSlug={'org-not-integrated-yet'} />
+      <BookingsManagementTable rows={invitationBookings} orgSlug={'org-not-integrated-yet'} />
       <div>
         <h2>Edit Booking</h2>
         <div id="edit-booking-wrap"></div>

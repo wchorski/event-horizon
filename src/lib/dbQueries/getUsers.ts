@@ -14,7 +14,7 @@ export const getUserDashboard = (id: string) =>
         orderBy: { start: "desc" },
         with: { timeline: true, location: true, invitations: true },
       },
-      clientBookings: {
+      invitationBookings: {
         limit: 5,
         orderBy: { start: "desc" },
         with: { timeline: true, location: true, invitations: true },

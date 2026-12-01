@@ -1,4 +1,4 @@
-// lib/crud/createPacket.ts
+// lib/crud/updatePacket.ts
 import { db } from "@db/db";
 import { integrationCredential as IntegrationCredential, meetingPacket as MeetingPacket } from "@db/schema";
 import { msAuthentication } from "@lib/auth/msAuthentication";
@@ -24,7 +24,7 @@ type Props = {
   origin: string;
 };
 
-export async function createMeetingPacket(props: Props) {
+export async function updateMeetingPacket(props: Props) {
   const {
     organization,
     folderId,
@@ -80,7 +80,7 @@ export async function createMeetingPacket(props: Props) {
   const item = await res.json();
   // console.log({ item });
 
-  // item.parentReference.path looks like ".../root:/PREPERATIONS/MOEITS Board/2026"
+  // item.parentReference.path looks like ".../root:/PREPARATIONS/MOEITS Board/2026"
   const parentSegments = item.parentReference.path.split("/");
   const parentName = parentSegments[parentSegments.length - 1];
   const departmentName = parentSegments[parentSegments.length - 2];
@@ -96,7 +96,6 @@ export async function createMeetingPacket(props: Props) {
       sharepointFolderId: folderId
     }
   });
-  console.log({existingPacket});
 
   if (!existingPacket) {
     throw new BadRequestError(

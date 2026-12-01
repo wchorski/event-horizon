@@ -71,7 +71,7 @@ try {
   //     driveId: 'b!lsJ8_YTQBEaUGr3HDmGV5DxzCqKSH29MhBV0aSI-5wjanyzd4OQnQKS3XpK0w3l4',
   //     id: '01I3CT5Y4GQIBSH6PMI5F2KUMN3OASYAF6',
   //     name: '09-15',
-  //     path: '/drives/b!lsJ8_YTQBEaUGr3HDmGV5DxzCqKSH29MhBV0aSI-5wjanyzd4OQnQKS3XpK0w3l4/root:/PREPERATIONS/MOEITS Board/2026/09-15',
+  //     path: '/drives/b!lsJ8_YTQBEaUGr3HDmGV5DxzCqKSH29MhBV0aSI-5wjanyzd4OQnQKS3XpK0w3l4/root:/PREPARATIONS/MOEITS Board/2026/09-15',
   //     siteId: 'fd7cc296-d084-4604-941a-bdc70e6195e4'
   //   },
   //   file: {
@@ -86,7 +86,7 @@ try {
   // todo check teamname against path
   const isOrgAdmin = ["owner", "admin"].includes(member.role);
   const teamNames = new Set(teams?.map((t) => t.name) ?? []);
-  const DEPT_PARENTS = ["PREPERATIONS", "PUBLISHED"];
+  const DEPT_PARENTS = ["PREPARATIONS", "PUBLISHED"];
   const path = meta.parentReference?.path;
   if (!path) {
     return new Response("Forbidden", { status: 403 });

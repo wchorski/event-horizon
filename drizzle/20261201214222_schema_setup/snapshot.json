@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "7bad6f76-5abb-4e83-b82d-70257c9f8d41",
+  "id": "0637ba70-1a11-4bcc-b849-eab00057d00c",
   "prevIds": [
     "a35adcb5-9a87-4eaf-be4f-a96c4ab124eb"
   ],
@@ -119,7 +119,7 @@
       "schema": "public"
     },
     {
-      "isRlsEnabled": false,
+      "isRlsEnabled": true,
       "name": "meeting_packet",
       "entityType": "tables",
       "schema": "public"
@@ -1271,6 +1271,45 @@
       "generated": null,
       "identity": null,
       "name": "outlook_web_link",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "meeting_packet"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "author_user_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "meeting_packet"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "organization_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "meeting_packet"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "team_id",
       "entityType": "columns",
       "schema": "public",
       "table": "meeting_packet"
@@ -3748,6 +3787,57 @@
     {
       "nameExplicit": false,
       "columns": [
+        "author_user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "user",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "meeting_packet_author_user_id_user_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "meeting_packet"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "organization_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "organization",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "meeting_packet_organization_id_organization_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "meeting_packet"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "team_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "team",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "meeting_packet_team_id_team_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "meeting_packet"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
         "user_id"
       ],
       "schemaTo": "public",
@@ -4366,7 +4456,7 @@
       "roles": [
         "app_user"
       ],
-      "using": "exists (\n      select 1\n      from booking_invitation bc\n      where bc.booking_id = \"booking\".\"id\"\n        and bc.user_id = (select nullif(current_setting('app.user_id', true), '')::uuid)\n    )",
+      "using": "exists (\n      select 1\n      from \"booking_invitation\"\n      where \"booking_invitation\".\"booking_id\" = \"booking\".\"id\"\n        and \"booking_invitation\".\"user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n    )",
       "withCheck": null,
       "name": "booking_invitee_read",
       "entityType": "policies",
@@ -4379,7 +4469,7 @@
       "roles": [
         "app_user"
       ],
-      "using": "\n      NOT EXISTS (\n        SELECT 1\n        FROM public.\"user\"\n        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND banned = true\n      )\n    ",
+      "using": "\n      NOT EXISTS (\n        SELECT 1\n        FROM \"user\"\n        WHERE \"user\".\"id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND \"user\".\"banned\" = true\n      )\n    ",
       "withCheck": null,
       "name": "booking_not_banned",
       "entityType": "policies",
@@ -4392,7 +4482,7 @@
       "roles": [
         "app_user"
       ],
-      "using": "\n      EXISTS (\n        SELECT 1\n        FROM public.\"user\"\n        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND email_verified = true\n      )\n    ",
+      "using": "\n      EXISTS (\n        SELECT 1\n        FROM \"user\"\n        WHERE \"user\".\"id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND \"user\".\"email_verified\" = true\n      )\n    ",
       "withCheck": null,
       "name": "booking_session_user_is_verified",
       "entityType": "policies",
@@ -4444,7 +4534,7 @@
       "roles": [
         "app_user"
       ],
-      "using": "\n      NOT EXISTS (\n        SELECT 1\n        FROM public.\"user\"\n        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND banned = true\n      )\n    ",
+      "using": "\n      NOT EXISTS (\n        SELECT 1\n        FROM \"user\"\n        WHERE \"user\".\"id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND \"user\".\"banned\" = true\n      )\n    ",
       "withCheck": null,
       "name": "booking_invitations_not_banned",
       "entityType": "policies",
@@ -4457,7 +4547,7 @@
       "roles": [
         "app_user"
       ],
-      "using": "\n      EXISTS (\n        SELECT 1\n        FROM public.\"user\"\n        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND email_verified = true\n      )\n    ",
+      "using": "\n      EXISTS (\n        SELECT 1\n        FROM \"user\"\n        WHERE \"user\".\"id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND \"user\".\"email_verified\" = true\n      )\n    ",
       "withCheck": null,
       "name": "booking_invitation_session_user_is_verified",
       "entityType": "policies",
@@ -4504,12 +4594,25 @@
       "table": "location"
     },
     {
+      "as": "PERMISSIVE",
+      "for": "SELECT",
+      "roles": [
+        "app_user"
+      ],
+      "using": "exists (\n      select 1\n      from \"booking\"\n      join \"booking_invitation\" on \"booking_invitation\".\"booking_id\" = \"booking\".\"id\"\n      where \"booking\".\"location_id\" = \"location\".\"id\"\n        and \"booking_invitation\".\"user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n    )",
+      "withCheck": null,
+      "name": "location_invitee_read",
+      "entityType": "policies",
+      "schema": "public",
+      "table": "location"
+    },
+    {
       "as": "RESTRICTIVE",
       "for": "ALL",
       "roles": [
         "app_user"
       ],
-      "using": "\n      NOT EXISTS (\n        SELECT 1\n        FROM public.\"user\"\n        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND banned = true\n      )\n    ",
+      "using": "\n      NOT EXISTS (\n        SELECT 1\n        FROM \"user\"\n        WHERE \"user\".\"id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND \"user\".\"banned\" = true\n      )\n    ",
       "withCheck": null,
       "name": "location_not_banned",
       "entityType": "policies",
@@ -4522,12 +4625,90 @@
       "roles": [
         "app_user"
       ],
-      "using": "\n      EXISTS (\n        SELECT 1\n        FROM public.\"user\"\n        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND email_verified = true\n      )\n    ",
+      "using": "\n      EXISTS (\n        SELECT 1\n        FROM \"user\"\n        WHERE \"user\".\"id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND \"user\".\"email_verified\" = true\n      )\n    ",
       "withCheck": null,
       "name": "location_session_user_is_verified",
       "entityType": "policies",
       "schema": "public",
       "table": "location"
+    },
+    {
+      "as": "PERMISSIVE",
+      "for": "ALL",
+      "roles": [
+        "app_user"
+      ],
+      "using": "(select coalesce(current_setting('app.is_admin', true), '') = 'true')",
+      "withCheck": "(select coalesce(current_setting('app.is_admin', true), '') = 'true')",
+      "name": "meeting_packet_app_admin",
+      "entityType": "policies",
+      "schema": "public",
+      "table": "meeting_packet"
+    },
+    {
+      "as": "RESTRICTIVE",
+      "for": "ALL",
+      "roles": [
+        "app_user"
+      ],
+      "using": "\n      NOT EXISTS (\n        SELECT 1\n        FROM \"user\"\n        WHERE \"user\".\"id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n        AND \"user\".\"banned\" = true\n      )\n    ",
+      "withCheck": null,
+      "name": "meeting_packet_not_banned",
+      "entityType": "policies",
+      "schema": "public",
+      "table": "meeting_packet"
+    },
+    {
+      "as": "PERMISSIVE",
+      "for": "SELECT",
+      "roles": [
+        "app_user"
+      ],
+      "using": "exists (\n  select 1\n  from \"member\"\n  where \"member\".\"organization_id\" = \"meeting_packet\".\"organization_id\"\n    and \"member\".\"user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n)",
+      "withCheck": null,
+      "name": "meeting_packet_select_members",
+      "entityType": "policies",
+      "schema": "public",
+      "table": "meeting_packet"
+    },
+    {
+      "as": "PERMISSIVE",
+      "for": "INSERT",
+      "roles": [
+        "app_user"
+      ],
+      "using": null,
+      "withCheck": "exists (\n  select 1\n  from \"member\"\n  where \"member\".\"organization_id\" = \"meeting_packet\".\"organization_id\"\n    and \"member\".\"user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n    and string_to_array(\"member\".\"role\", ',') && array['owner','admin']\n) and \"meeting_packet\".\"author_user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)",
+      "name": "meeting_packet_insert_org_admins",
+      "entityType": "policies",
+      "schema": "public",
+      "table": "meeting_packet"
+    },
+    {
+      "as": "PERMISSIVE",
+      "for": "UPDATE",
+      "roles": [
+        "app_user"
+      ],
+      "using": "exists (\n  select 1\n  from \"member\"\n  where \"member\".\"organization_id\" = \"meeting_packet\".\"organization_id\"\n    and \"member\".\"user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n    and string_to_array(\"member\".\"role\", ',') && array['owner','admin']\n)",
+      "withCheck": "exists (\n  select 1\n  from \"member\"\n  where \"member\".\"organization_id\" = \"meeting_packet\".\"organization_id\"\n    and \"member\".\"user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n    and string_to_array(\"member\".\"role\", ',') && array['owner','admin']\n)",
+      "name": "meeting_packet_update_org_admins",
+      "entityType": "policies",
+      "schema": "public",
+      "table": "meeting_packet"
+    },
+    {
+      "as": "PERMISSIVE",
+      "for": "DELETE",
+      "roles": [
+        "app_user"
+      ],
+      "using": "exists (\n  select 1\n  from \"member\"\n  where \"member\".\"organization_id\" = \"meeting_packet\".\"organization_id\"\n    and \"member\".\"user_id\" = (select nullif(current_setting('app.user_id', true), '')::uuid)\n    and string_to_array(\"member\".\"role\", ',') && array['owner','admin']\n)",
+      "withCheck": null,
+      "name": "meeting_packet_delete_org_admins",
+      "entityType": "policies",
+      "schema": "public",
+      "table": "meeting_packet"
     }
   ],
   "renames": []

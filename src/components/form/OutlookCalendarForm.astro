@@ -1,12 +1,14 @@
 ---
 // components/form/OutlookCalendarForm
+import type { Event as OutlookEvent } from "@microsoft/microsoft-graph-types";
 import type { CalendarEventDraft } from "@lib/calendarFactory";
 import InputField from "@components/form/InputField.astro";
 import FormCard from "./FormCard.astro";
+import type { MeetingPacketSelect } from "@ty/Schema";
 interface Props {
-  outlookEvent: any;
+  outlookEvent: OutlookEvent | null;
   calendarDraft: CalendarEventDraft;
-  packet: any;
+  packet?: MeetingPacketSelect | null;
   organizationSlug: string;
   parentFolderId: string | null;
 }
@@ -18,25 +20,20 @@ const {
   parentFolderId,
 } = Astro.props;
 
-// const formMethodEndpoint = outlookEvent
-//   ? {
-//       "hx-patch": `/org/${organizationSlug}/partials/outlook-event/${packet?.outlook_event_id}`,
-//     }
-//   : { "hx-post": `/org/${organizationSlug}/partials/outlook-event` };
-
 const formId = "form--outlook-calendar-event";
-// TODO use the FormCard.astro component
 ---
 
 <FormCard
   id={formId}
-  submitText={packet?.outlook_event_id ? "update" : "create"}
+  submitText={outlookEvent ? "update" : "create"}
   method={outlookEvent ? "patch" : "post"}
-  endpoint={outlookEvent
-    ? `/org/${organizationSlug}/partials/outlook-event/${packet?.outlook_event_id}`
-    : `/org/${organizationSlug}/partials/outlook-event`}
+  endpoint={
+    packet?.outlookEventId
+      ? `/org/${organizationSlug}/partials/outlook-event/${packet.outlookEventId}`
+      : `/org/${organizationSlug}/partials/outlook-event`
+  }
 >
-  <h2>{packet?.outlook_event_id ? "Update" : "Create"} Calendar Event</h2>
+  <h2>{outlookEvent ? "Update" : "Create"} Calendar Event</h2>
   <fieldset class="no-style">
     <InputField
       name="subject"
@@ -93,22 +90,20 @@ const formId = "form--outlook-calendar-event";
 
     <input type="hidden" name="folderId" value={parentFolderId} />
 
-    {
-      calendarDraft.attendees.map((a, i) => (
-        <>
-          <input
-            type="hidden"
-            name={`attendees.${i}.emailAddress.address`}
-            value={a.emailAddress?.address ?? ""}
-          />
-          <input
-            type="hidden"
-            name={`attendees.${i}.emailAddress.name`}
-            value={a.emailAddress?.name ?? ""}
-          />
-          <input type="hidden" name={`attendees.${i}.type`} value={a.type} />
-        </>
-      ))
-    }
+    {calendarDraft.attendees.map((a, i) => (
+      <>
+        <input
+          type="hidden"
+          name={`attendees.${i}.emailAddress.address`}
+          value={a.emailAddress?.address ?? ""}
+        />
+        <input
+          type="hidden"
+          name={`attendees.${i}.emailAddress.name`}
+          value={a.emailAddress?.name ?? ""}
+        />
+        <input type="hidden" name={`attendees.${i}.type`} value={a.type} />
+      </>
+    ))}
   </fieldset>
 </FormCard>

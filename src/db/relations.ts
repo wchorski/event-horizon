@@ -100,6 +100,16 @@ export const relations = defineRelations(
         to: r.booking.id,
       }),
     },
+    meetingPacket: {
+      organization: r.one.organization({
+        from: r.meetingPacket.organizationId,
+        to: r.organization.id,
+      }),
+      event: r.one.event({
+        from: r.meetingPacket.eventId,
+        to: r.event.id,
+      }),
+    },
     // event: {
     //   booking: r.many.booking(),
     //   userViaEventHosts: r.many.user({
@@ -150,12 +160,6 @@ export const relations = defineRelations(
     //   organization: r.one.organization({
     //     from: r.integrationCredential.organizationId,
     //     to: r.organization.id,
-    //   }),
-    // },
-    // meetingPacket: {
-    //   event: r.one.event({
-    //     from: r.meetingPacket.eventId,
-    //     to: r.event.id,
     //   }),
     // },
   }),

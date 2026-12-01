@@ -18,11 +18,12 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { pgTable } from "@db/table";
-import { organization, user } from "@db/auth-schema";
+import { organization, team, user } from "@db/auth-schema";
 import {
   bookingInvitationPolicies,
   bookingPolicies,
   locationPolicies,
+  meetingPacketPolicies,
 } from "./policies";
 
 export const pk = () =>
@@ -121,7 +122,10 @@ export const bookingInvitation = pgTable.withRLS(
       table.email,
       table.role,
     ),
-    check("booking_invitation_email_lowercase", sql`${table.email} = lower(${table.email})`),
+    check(
+      "booking_invitation_email_lowercase",
+      sql`${table.email} = lower(${table.email})`,
+    ),
     ...bookingInvitationPolicies(table),
   ],
 );
@@ -301,7 +305,7 @@ export const location = pgTable.withRLS(
   ],
 );
 
-export const meetingPacket = pgTable(
+export const meetingPacket = pgTable.withRLS(
   "meeting_packet",
   {
     id: pk(),
@@ -321,12 +325,22 @@ export const meetingPacket = pgTable(
     sharepointFolderId: text("sharepoint_folder_id").notNull(),
     outlookEventId: text("outlook_event_id"),
     outlookWebLink: text("outlook_web_link"),
+    authorUserId: uuid("author_user_id")
+      .notNull()
+      .references(() => user.id),
+    organizationId: uuid()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    teamId: uuid()
+      .notNull()
+      .references(() => team.id, { onDelete: "set null" }),
   },
   (table) => [
     uniqueIndex("meeting_packets_folder_unique").using(
       "btree",
       table.sharepointFolderId.asc().nullsLast(),
     ),
+    ...meetingPacketPolicies(table),
   ],
 );
 

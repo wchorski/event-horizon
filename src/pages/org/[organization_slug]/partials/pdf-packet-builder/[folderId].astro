@@ -2,7 +2,7 @@
 // pages/org/[organization_slug]/partials/pdf-packet-builder/[folderId].astro
 import FormMessage from "@components/form/FormMessage.astro";
 import { auth } from "@lib/auth";
-import { createMeetingPacket } from "@lib/crud/createPacket";
+import { updateMeetingPacket } from "@lib/crud/updatePacket";
 import { BadRequestError, ForbiddenError } from "@lib/errors";
 import { useForm } from "@lib/useForm";
 import { validate } from "@lib/validate";
@@ -35,7 +35,7 @@ const outcome = await useForm(input, {
     if (!canPublishPackets)
       throw new ForbiddenError("not allowed to publish packets");
 
-    return createMeetingPacket({
+    return updateMeetingPacket({
       organization,
       folderId,
       origin: Astro.url.origin,

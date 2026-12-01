@@ -278,7 +278,7 @@ pnpm dlx auth@latest create-admin --email admin@example.com --name "Admin" --rol
 #todo
 - [ ] clearly define the route with PREP vs PUB, Department, meeting year, meeting date, Section, file
 - [ ] make a 'dropzone' in the section path for 3rd party uploads
-- [ ] make files like this viewable `Documents/PREPERATIONS/MOEITS Board/2026/10-08/1. Approval of the Minutes`
+- [ ] make files like this viewable `Documents/PREPARATIONS/MOEITS Board/2026/10-08/1. Approval of the Minutes`
 - [ ] how to cover page and aggenda page for pdf-packet-builder?
 - [ ] Entra ID SSO (Microsoft) https://better-auth.com/docs/authentication/microsoft
 - [ ] how do i multi tenante the MS Client ID/Secret?

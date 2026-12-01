@@ -1,4 +1,6 @@
-// Turns "/PREPERATIONS/MOEITS Board/2026/09-15" into "/PUBLISHED/MOEITS Board/2026/09-15"
+import { BadRequestError } from "./errors";
+
+// Turns "/PREPARATIONS/MOEITS Board/2026/09-15" into "/PUBLISHED/MOEITS Board/2026/09-15"
 export function getFullPath(item: {
   name: string;
   parentReference: { path: string };
@@ -12,9 +14,9 @@ export function getFullPath(item: {
 
 export function mirrorToPublished(sourcePath: string): string[] {
   const segments = sourcePath.split("/").filter(Boolean);
-  if (segments[0]?.toUpperCase() !== "PREPERATIONS") {
-    throw new Error(
-      `Expected path to start with PREPERATIONS, got: ${segments[0]}`,
+  if (segments[0]?.toUpperCase() !== "PREPARATIONS") {
+    throw new BadRequestError(
+      `Expected path to start with PREPARATIONS, got: ${segments[0]}`,
     );
   }
   return ["PUBLISHED", ...segments.slice(1)];

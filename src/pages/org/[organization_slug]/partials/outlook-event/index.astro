@@ -3,16 +3,11 @@
 
 import { db } from "@db/db";
 import { meetingPacket as MeetingPacket } from "@db/schema";
-import {
-  BadRequestError,
-  ForbiddenError,
-} from "@lib/errors";
+import { BadRequestError, ForbiddenError } from "@lib/errors";
 import { unflatten } from "@lib/formParsing";
 import { eq } from "drizzle-orm";
 import { msGraphFetch } from "@lib/microsoft/msGraphFetch";
-import type {
-  OutlookEventSummary,
-} from "@ty/OutlookEvent";
+import type { OutlookEventSummary } from "@ty/OutlookEvent";
 import {
   outlookTimeZoneHeader,
   resolveMeetingTimeZone,
@@ -34,9 +29,8 @@ const outcome = await useForm(input, {
   labels: { subject: "subject" },
   successMessage: "Outlook event created",
   run: async ({ folderId, ...calEventFields }) => {
-
-    const { organization, member } = Astro.locals;
-    if (!organization || !member) {
+    const { user, organization, member, rls } = Astro.locals;
+    if (!user || !organization || !member) {
       throw new ForbiddenError("You are not authorized for this organization.");
     }
     // Authorize first, inside run, so a ForbiddenError renders in the form
@@ -72,8 +66,8 @@ const outcome = await useForm(input, {
 
     const existingPacket = await db.query.meetingPacket.findFirst({
       where: {
-        sharepointFolderId: folderId
-      }
+        sharepointFolderId: folderId,
+      },
     });
 
     if (existingPacket) {
@@ -89,6 +83,8 @@ const outcome = await useForm(input, {
         outlookEventId: created.id,
         outlookWebLink: created.webLink,
         sharepointFolderId: folderId,
+        authorUserId: user.id,
+        organizationId: organization.id,
       });
     }
 
@@ -113,25 +109,23 @@ if (!formId || !/^[\w-]+$/.test(formId))
   return new Response("Bad request", { status: 400 });
 ---
 
-{
-  outcome.ok ? (
-    <FormMessage kind="success" message={outcome.state.success}>
-      {outcome.data.webLink && (
-        <p>
-          <a href={outcome.data.webLink}>Open event in Outlook</a>
-        </p>
-      )}
-    </FormMessage>
-  ) : (
-    <FormMessage
-      kind="error"
-      message={errorMessage}
-      status={outcome.state.status}
-    />
-  )
-}
+{outcome.ok ? (
+  <FormMessage kind="success" message={outcome.state.success}>
+    {outcome.data.webLink && (
+      <p>
+        <a href={outcome.data.webLink}>Open event in Outlook</a>
+      </p>
+    )}
+  </FormMessage>
+) : (
+  <FormMessage
+    kind="error"
+    message={errorMessage}
+    status={outcome.state.status}
+  />
+)}
 <FieldErrors
   {formId}
-  names={Object.keys(validate.invitation.shape)}
+  names={Object.keys(validate.outlookEvent.shape)}
   errors={outcome.ok ? {} : outcome.state.fieldErrors}
 />

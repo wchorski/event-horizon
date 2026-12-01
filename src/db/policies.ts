@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { appUser } from "@db/roles";
 import { myself, isAdmin } from "./sql";
 import { booking, bookingInvitation } from "./schema";
+import { member, user } from "./auth-schema";
 
 //! do not make policies for @db/auth-schema types. Better-auth handles it's own
 
@@ -26,9 +27,9 @@ const notBanned = (name: string) =>
     using: sql`
       NOT EXISTS (
         SELECT 1
-        FROM public."user"
-        WHERE id = ${myself}
-        AND banned = true
+        FROM ${user}
+        WHERE ${user.id} = ${myself}
+        AND ${user.banned} = true
       )
     `,
   });
@@ -41,12 +42,27 @@ const emailVerified = (name: string) =>
     using: sql`
       EXISTS (
         SELECT 1
-        FROM public."user"
-        WHERE id = ${myself}
-        AND email_verified = true
+        FROM ${user}
+        WHERE ${user.id} = ${myself}
+        AND ${user.emailVerified} = true
       )
     `,
   });
+
+const isMemberOf = (orgId: AnyPgColumn) => sql`exists (
+  select 1
+  from ${member}
+  where ${member.organizationId} = ${orgId}
+    and ${member.userId} = ${myself}
+)`;
+
+const isOrgAdmin = (orgId: AnyPgColumn) => sql`exists (
+  select 1
+  from ${member}
+  where ${member.organizationId} = ${orgId}
+    and ${member.userId} = ${myself}
+    and string_to_array(${member.role}, ',') && array['owner','admin']
+)`;
 
 export const locationPolicies = (t: {
   id: AnyPgColumn;
@@ -84,7 +100,7 @@ export const bookingPolicies = (t: {
   id: AnyPgColumn;
   authorUserId: AnyPgColumn;
   locationId: AnyPgColumn;
-}) => [
+}): PgPolicy[] => [
   admin("booking_admin"),
   pgPolicy("booking_author", {
     for: "all",
@@ -98,9 +114,9 @@ export const bookingPolicies = (t: {
     to: appUser,
     using: sql`exists (
       select 1
-      from booking_invitation bc
-      where bc.booking_id = ${t.id}
-        and bc.user_id = ${myself}
+      from ${bookingInvitation}
+      where ${bookingInvitation.bookingId} = ${t.id}
+        and ${bookingInvitation.userId} = ${myself}
     )`,
   }),
   //? diff policy for vendor
@@ -141,6 +157,35 @@ export const bookingInvitationPolicies = (t: {
   ];
 };
 
-export const meetingPacketPolicies = (t: { id: AnyPgColumn }) => [
-  pgPolicy("", {}),
+// TODO
+// only allow org owner & admin to create/update packets
+// members allowed to read packets from their org
+export const meetingPacketPolicies = (t: {
+  organizationId: AnyPgColumn;
+  authorUserId: AnyPgColumn;
+}) => [
+  admin("meeting_packet_app_admin"),
+  notBanned("meeting_packet_not_banned"),
+
+  pgPolicy("meeting_packet_select_members", {
+    for: "select",
+    to: appUser,
+    using: isMemberOf(t.organizationId),
+  }),
+  pgPolicy("meeting_packet_insert_org_admins", {
+    for: "insert",
+    to: appUser,
+    withCheck: sql`${isOrgAdmin(t.organizationId)} and ${t.authorUserId} = ${myself}`,
+  }),
+  pgPolicy("meeting_packet_update_org_admins", {
+    for: "update",
+    to: appUser,
+    using: isOrgAdmin(t.organizationId),
+    withCheck: isOrgAdmin(t.organizationId),
+  }),
+  pgPolicy("meeting_packet_delete_org_admins", {
+    for: "delete",
+    to: appUser,
+    using: isOrgAdmin(t.organizationId),
+  }),
 ];

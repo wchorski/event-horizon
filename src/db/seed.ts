@@ -11,6 +11,7 @@ import { hashPassword } from "better-auth/crypto";
 import members from "./seed/members";
 import { relations } from "./relations";
 import { authRelations } from "./auth-schema";
+import meetingPackets from "./seed/meetingPackets";
 
 // ---- guards -------------------------------------------------
 const SECRET = process.env.BETTER_AUTH_SECRET;
@@ -222,6 +223,21 @@ if (isProd && process.env.ALLOW_PROD_SEED !== "true") {
   // console.log(`=== Events (+${inEvents.length})===`);
   // total += events.length
   // inserted += inEvents.length
+
+  const meetingPacketsCoreced = meetingPackets.map((item) => ({
+    ...item,
+    createdAt: new Date(item.createdAt),
+    updatedAt: new Date(item.updatedAt),
+    publishedAt: new Date(item.publishedAt),
+  }));
+  const inMeetPaks = await db
+    .insert(schema.meetingPacket)
+    .values(meetingPacketsCoreced)
+    .onConflictDoNothing()
+    .returning();
+  console.log(`=== meetingPackets (+${inMeetPaks.length})===`);
+  total += meetingPackets.length
+  inserted += inMeetPaks.length
 
   const randomBookings = bookings;
   const inBooks = await db

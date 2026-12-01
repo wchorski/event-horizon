@@ -1,7 +1,7 @@
 import type { DriveItem } from "@microsoft/microsoft-graph-types";
 import type { SessionTeam } from "../env";
 
-const WORKING_DIRS = ["PREPERATIONS", "PUBLISHED"]; // check spelling against the actual folder names
+const WORKING_DIRS = ["PREPARATIONS", "PUBLISHED"]; // check spelling against the actual folder names
 
 export function getPathParts(path:string|undefined): string[] {
   // const path = items[0]?.parentReference?.path ?? "";
@@ -20,7 +20,7 @@ export function filterDriveItemsByTeam(
   const parts = getPathParts(items[0]?.parentReference?.path ?? "");
   const parentName = parts.at(-1);
 
-  // Only the department level (children of PUBLISHED / PREPERATIONS) is restricted
+  // Only the department level (children of PUBLISHED / PREPARATIONS) is restricted
   const isDepartmentLevel = !!parentName && WORKING_DIRS.includes(parentName);
   if (!isDepartmentLevel) return items;
 

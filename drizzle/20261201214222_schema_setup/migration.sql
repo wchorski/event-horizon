@@ -118,9 +118,13 @@ CREATE TABLE "meeting_packet" (
 	"updated_at" timestamp DEFAULT now() NOT NULL,
 	"sharepoint_folder_id" text NOT NULL,
 	"outlook_event_id" text,
-	"outlook_web_link" text
+	"outlook_web_link" text,
+	"author_user_id" uuid NOT NULL,
+	"organization_id" uuid NOT NULL,
+	"team_id" uuid NOT NULL
 );
 --> statement-breakpoint
+ALTER TABLE "meeting_packet" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ticket" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7(),
 	"user_id" uuid NOT NULL,
@@ -324,6 +328,9 @@ ALTER TABLE "integration_credential" ADD CONSTRAINT "integration_credential_orga
 ALTER TABLE "location" ADD CONSTRAINT "location_author_user_id_user_id_fkey" FOREIGN KEY ("author_user_id") REFERENCES "user"("id");--> statement-breakpoint
 ALTER TABLE "location" ADD CONSTRAINT "location_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "meeting_packet" ADD CONSTRAINT "meeting_packet_event_id_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "event"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "meeting_packet" ADD CONSTRAINT "meeting_packet_author_user_id_user_id_fkey" FOREIGN KEY ("author_user_id") REFERENCES "user"("id");--> statement-breakpoint
+ALTER TABLE "meeting_packet" ADD CONSTRAINT "meeting_packet_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "meeting_packet" ADD CONSTRAINT "meeting_packet_team_id_team_id_fkey" FOREIGN KEY ("team_id") REFERENCES "team"("id") ON DELETE SET NULL;--> statement-breakpoint
 ALTER TABLE "ticket" ADD CONSTRAINT "ticket_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id");--> statement-breakpoint
 ALTER TABLE "ticket" ADD CONSTRAINT "ticket_event_id_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "event"("id");--> statement-breakpoint
 ALTER TABLE "timeline" ADD CONSTRAINT "timeline_booking_id_booking_id_fkey" FOREIGN KEY ("booking_id") REFERENCES "booking"("id") ON DELETE SET NULL;--> statement-breakpoint
@@ -342,24 +349,24 @@ CREATE POLICY "booking_admin" ON "booking" AS PERMISSIVE FOR ALL TO "app_user" U
 CREATE POLICY "booking_author" ON "booking" AS PERMISSIVE FOR ALL TO "app_user" USING ("booking"."author_user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid)) WITH CHECK ("booking"."author_user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid));--> statement-breakpoint
 CREATE POLICY "booking_invitee_read" ON "booking" AS PERMISSIVE FOR SELECT TO "app_user" USING (exists (
       select 1
-      from booking_invitation bc
-      where bc.booking_id = "booking"."id"
-        and bc.user_id = (select nullif(current_setting('app.user_id', true), '')::uuid)
+      from "booking_invitation"
+      where "booking_invitation"."booking_id" = "booking"."id"
+        and "booking_invitation"."user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
     ));--> statement-breakpoint
 CREATE POLICY "booking_not_banned" ON "booking" AS RESTRICTIVE FOR ALL TO "app_user" USING (
       NOT EXISTS (
         SELECT 1
-        FROM public."user"
-        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)
-        AND banned = true
+        FROM "user"
+        WHERE "user"."id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+        AND "user"."banned" = true
       )
     );--> statement-breakpoint
 CREATE POLICY "booking_session_user_is_verified" ON "booking" AS RESTRICTIVE FOR ALL TO "app_user" USING (
       EXISTS (
         SELECT 1
-        FROM public."user"
-        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)
-        AND email_verified = true
+        FROM "user"
+        WHERE "user"."id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+        AND "user"."email_verified" = true
       )
     );--> statement-breakpoint
 CREATE POLICY "booking_invitation_admin" ON "booking_invitation" AS PERMISSIVE FOR ALL TO "app_user" USING ((select coalesce(current_setting('app.is_admin', true), '') = 'true')) WITH CHECK ((select coalesce(current_setting('app.is_admin', true), '') = 'true'));--> statement-breakpoint
@@ -380,35 +387,84 @@ CREATE POLICY "booking_invitation_update" ON "booking_invitation" AS PERMISSIVE 
 CREATE POLICY "booking_invitations_not_banned" ON "booking_invitation" AS RESTRICTIVE FOR ALL TO "app_user" USING (
       NOT EXISTS (
         SELECT 1
-        FROM public."user"
-        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)
-        AND banned = true
+        FROM "user"
+        WHERE "user"."id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+        AND "user"."banned" = true
       )
     );--> statement-breakpoint
 CREATE POLICY "booking_invitation_session_user_is_verified" ON "booking_invitation" AS RESTRICTIVE FOR ALL TO "app_user" USING (
       EXISTS (
         SELECT 1
-        FROM public."user"
-        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)
-        AND email_verified = true
+        FROM "user"
+        WHERE "user"."id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+        AND "user"."email_verified" = true
       )
     );--> statement-breakpoint
 CREATE POLICY "location_admin" ON "location" AS PERMISSIVE FOR ALL TO "app_user" USING ((select coalesce(current_setting('app.is_admin', true), '') = 'true')) WITH CHECK ((select coalesce(current_setting('app.is_admin', true), '') = 'true'));--> statement-breakpoint
 CREATE POLICY "location_read" ON "location" AS PERMISSIVE FOR SELECT TO "app_user" USING ("location"."private" = false or "location"."author_user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid));--> statement-breakpoint
 CREATE POLICY "location_write" ON "location" AS PERMISSIVE FOR ALL TO "app_user" USING ("location"."author_user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid)) WITH CHECK ("location"."author_user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid));--> statement-breakpoint
+CREATE POLICY "location_invitee_read" ON "location" AS PERMISSIVE FOR SELECT TO "app_user" USING (exists (
+      select 1
+      from "booking"
+      join "booking_invitation" on "booking_invitation"."booking_id" = "booking"."id"
+      where "booking"."location_id" = "location"."id"
+        and "booking_invitation"."user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+    ));--> statement-breakpoint
 CREATE POLICY "location_not_banned" ON "location" AS RESTRICTIVE FOR ALL TO "app_user" USING (
       NOT EXISTS (
         SELECT 1
-        FROM public."user"
-        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)
-        AND banned = true
+        FROM "user"
+        WHERE "user"."id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+        AND "user"."banned" = true
       )
     );--> statement-breakpoint
 CREATE POLICY "location_session_user_is_verified" ON "location" AS RESTRICTIVE FOR ALL TO "app_user" USING (
       EXISTS (
         SELECT 1
-        FROM public."user"
-        WHERE id = (select nullif(current_setting('app.user_id', true), '')::uuid)
-        AND email_verified = true
+        FROM "user"
+        WHERE "user"."id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+        AND "user"."email_verified" = true
       )
-    );
+    );--> statement-breakpoint
+CREATE POLICY "meeting_packet_app_admin" ON "meeting_packet" AS PERMISSIVE FOR ALL TO "app_user" USING ((select coalesce(current_setting('app.is_admin', true), '') = 'true')) WITH CHECK ((select coalesce(current_setting('app.is_admin', true), '') = 'true'));--> statement-breakpoint
+CREATE POLICY "meeting_packet_not_banned" ON "meeting_packet" AS RESTRICTIVE FOR ALL TO "app_user" USING (
+      NOT EXISTS (
+        SELECT 1
+        FROM "user"
+        WHERE "user"."id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+        AND "user"."banned" = true
+      )
+    );--> statement-breakpoint
+CREATE POLICY "meeting_packet_select_members" ON "meeting_packet" AS PERMISSIVE FOR SELECT TO "app_user" USING (exists (
+  select 1
+  from "member"
+  where "member"."organization_id" = "meeting_packet"."organization_id"
+    and "member"."user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+));--> statement-breakpoint
+CREATE POLICY "meeting_packet_insert_org_admins" ON "meeting_packet" AS PERMISSIVE FOR INSERT TO "app_user" WITH CHECK (exists (
+  select 1
+  from "member"
+  where "member"."organization_id" = "meeting_packet"."organization_id"
+    and "member"."user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+    and string_to_array("member"."role", ',') && array['owner','admin']
+) and "meeting_packet"."author_user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid));--> statement-breakpoint
+CREATE POLICY "meeting_packet_update_org_admins" ON "meeting_packet" AS PERMISSIVE FOR UPDATE TO "app_user" USING (exists (
+  select 1
+  from "member"
+  where "member"."organization_id" = "meeting_packet"."organization_id"
+    and "member"."user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+    and string_to_array("member"."role", ',') && array['owner','admin']
+)) WITH CHECK (exists (
+  select 1
+  from "member"
+  where "member"."organization_id" = "meeting_packet"."organization_id"
+    and "member"."user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+    and string_to_array("member"."role", ',') && array['owner','admin']
+));--> statement-breakpoint
+CREATE POLICY "meeting_packet_delete_org_admins" ON "meeting_packet" AS PERMISSIVE FOR DELETE TO "app_user" USING (exists (
+  select 1
+  from "member"
+  where "member"."organization_id" = "meeting_packet"."organization_id"
+    and "member"."user_id" = (select nullif(current_setting('app.user_id', true), '')::uuid)
+    and string_to_array("member"."role", ',') && array['owner','admin']
+));

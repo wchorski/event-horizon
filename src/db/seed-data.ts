@@ -14,6 +14,7 @@ import locations, { type LocationSeedInsert } from "./seed/locations";
 import tickets, { type TicketSeedInsert } from "./seed/tickets";
 import organizations, { type OrganizationSeedInsert } from "./seed/organizations";
 import accounts from "./seed/accounts";
+import teams, { type TeamSeedInsert } from "./seed/teams"
 
 type SeedData = {
   locations: LocationSeedInsert[];
@@ -22,6 +23,7 @@ type SeedData = {
   events: EventSeedInsert[];
   bookings: BookingSelect[];
   organizations: OrganizationSeedInsert[];
+  teams: TeamSeedInsert[];
   accounts: AccountInsert[];
 };
 
@@ -32,5 +34,6 @@ export const seedData: SeedData = {
   events,
   bookings,
   organizations,
+  teams,
   accounts,
 };

@@ -29,8 +29,7 @@ if (!id) {
   throw new Error("Invitation ID was not provided");
 }
 
-const user = Astro.locals.user;
-// if (!user) return new Response("must be logged in", { status: 401 });
+const { user } = Astro.locals;
 
 const invitation = await db.query.invitation.findFirst({
   where: { id },
@@ -39,9 +38,10 @@ const invitation = await db.query.invitation.findFirst({
 if (!invitation) return Astro.rewrite("/404");
 
 const { organization, ...invite } = invitation;
-if (!organization) return new Response("organization does not exist", { status: 404 });
+if (!organization)
+  return new Response("organization does not exist", { status: 404 });
 const inviteEmail = invite.email.trim().toLowerCase();
-const here = Astro.url.pathname;
+const thisPathname = Astro.url.pathname;
 
 /* ---------- 2. Invitation state ---------- */
 
@@ -92,17 +92,18 @@ const allowedIntents: Record<View, string[]> = {
 let formState = emptyForm(); // every request starts clean
 
 if (Astro.request.method === "POST" && state === "ready") {
-  const form = await Astro.request.formData();
-  const intent = String(form.get("_intent") ?? ""); // runForm strips "_" keys
+  const formData = await Astro.request.formData();
+  const intent = String(formData.get("_intent") ?? ""); // runForm strips "_" keys
   if (!allowedIntents[view].includes(intent)) {
     return new Response("Bad Request", { status: 400 });
   }
 
-  const toVerify = `${here}?view=verify`;
-
+  const toVerify = `${thisPathname}?view=verify`;
+  console.log({ intent });
+  console.log({ form: formData });
   switch (intent) {
     case "signup": {
-      const out = await useForm(form, {
+      const out = await useForm(formData, {
         // email comes from the invitation, never from the client
         schema: validate.signup.omit({ email: true }),
         sensitive: ["password"],
@@ -116,7 +117,7 @@ if (Astro.request.method === "POST" && state === "ready") {
     }
 
     case "login": {
-      const out = await useForm(form, {
+      const out = await useForm(formData, {
         schema: validate.login.pick({ password: true }),
         sensitive: ["password"],
         run: (input) => login({ email: inviteEmail, password: input.password }),
@@ -124,14 +125,14 @@ if (Astro.request.method === "POST" && state === "ready") {
       if (out.ok) {
         return out.data.kind === "needs-verification"
           ? authRedirect(Astro.request, toVerify, []) // sendOnSignIn already sent a code
-          : authRedirect(Astro.request, here, out.data.setCookies); // re-render as "accept"
+          : authRedirect(Astro.request, thisPathname, out.data.setCookies); // re-render as "accept"
       }
       formState = out.state;
       break;
     }
 
     case "resend": {
-      const out = await useForm(form, {
+      const out = await useForm(formData, {
         successMessage: "A new code is on its way.",
         run: () =>
           auth.api.sendVerificationOTP({
@@ -147,7 +148,8 @@ if (Astro.request.method === "POST" && state === "ready") {
       if (!user?.emailVerified || user.email.toLowerCase() !== inviteEmail) {
         return new Response("Forbidden", { status: 403 });
       }
-      const out = await useForm(form, {
+      console.log({ form: formData });
+      const out = await useForm(formData, {
         run: async () => {
           try {
             return await auth.api.acceptInvitation({
@@ -235,7 +237,7 @@ const formId = "invite-signup-form";
         {state === "wrong_user" && (
           <form
             method="post"
-            action={`/sign-out?returnTo=${encodeURIComponent(here)}`}
+            action={`/sign-out?returnTo=${encodeURIComponent(thisPathname)}`}
           >
             <button type="submit" class="button">
               Sign Out
@@ -282,21 +284,30 @@ const formId = "invite-signup-form";
         )}
 
         {view === "login" && (
-          <FormCard
-            id="invite-login-form"
-            submitText="Sign in"
-            state={formState}
-          >
-            <h2 id="onboarding-title">Sign in to accept</h2>
-            <input type="hidden" name="_intent" value="login" />
-            <InputField
-              formId={formId}
-              name="password"
-              type="password"
-              required
-              error={formState.fieldErrors.password}
-            />
-          </FormCard>
+          <>
+            <FormCard
+              id="invite-login-form"
+              submitText="Sign in"
+              state={formState}
+            >
+              <h2 id="onboarding-title">Login in to accept</h2>
+              <input type="hidden" name="_intent" value="login" />
+              <input type="hidden" name="_test" value="froggo" />
+              <InputField
+                formId={"invite-login-form"}
+                name="password"
+                type="password"
+                required
+                error={formState.fieldErrors.password}
+              />
+            </FormCard>
+            <div slot="sub-actions">
+              Trouble Logging in?{" "}
+              <a href={`/login?password-reset=${encodeURIComponent("true")}`}>
+                Rest Password
+              </a>
+            </div>
+          </>
         )}
 
         {view === "verify" && (
@@ -304,7 +315,7 @@ const formId = "invite-signup-form";
             <h2 id="onboarding-title">Verify your email</h2>
             <VerifyOneTimePassForm
               email={inviteEmail}
-              redirectTo={here}
+              redirectTo={thisPathname}
               type="email-verification"
             />
             <FormCard

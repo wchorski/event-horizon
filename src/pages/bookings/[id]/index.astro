@@ -124,7 +124,7 @@ const isInvitee = invitations.flatMap((c) => c.id).includes(user.id);
 
       <br />
       <br />
-      {location ? <AddressOfLocation location={location} /> : null}
+      {location ? <AddressOfLocation location={location} /> : <p class="no-data">no-location-set</p>}
 
       {isAuthor ? (
         <a href={`/bookings/${id}/edit`} class="edit-tab">
@@ -164,7 +164,7 @@ const isInvitee = invitations.flatMap((c) => c.id).includes(user.id);
                 {usr?.firstName} {usr?.lastName}{" "}
                 {`<${usr ? usr.email : invite.email}>`}
               </span>{" "}
-              <span class="role">{invite.role}</span>{" "}
+              <span class="role pill">{invite.role}</span>{" "}
               <span data-status={invite.status} class="status">
                 {invite.status}
               </span>

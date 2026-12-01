@@ -26,12 +26,12 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@astrojs/node": "11.1.7",
+    "@astrojs/node": "11.1.14",
     "@azure/msal-node": "^5.4.1",
     "@better-auth/drizzle-adapter": "^1.7.25",
     "@better-auth/passkey": "^1.7.25",
     "@js-temporal/polyfill": "^0.5.1",
-    "astro": "7.3.8",
+    "astro": "7.4.13",
     "better-auth": "^1.7.25",
     "dotenv": "^17.4.2",
     "drizzle-orm": "^1.0.0-rc.5",

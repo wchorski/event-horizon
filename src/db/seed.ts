@@ -59,6 +59,7 @@ if (isProd && process.env.ALLOW_PROD_SEED !== "true") {
     await db.delete(schema.location);
     await db.delete(authSchema.user);
     await db.delete(authSchema.organization);
+    await db.delete(authSchema.team);
     await db.delete(authSchema.account);
   }
 
@@ -103,6 +104,7 @@ if (isProd && process.env.ALLOW_PROD_SEED !== "true") {
     users,
     locations,
     organizations,
+    teams,
     accounts,
     events,
     tickets,
@@ -126,6 +128,20 @@ if (isProd && process.env.ALLOW_PROD_SEED !== "true") {
   console.log(`=== Organizations (+${inOrgs.length}) ===`);
   total += organizations.length
   inserted += inOrgs.length
+
+  const teamCoreced = teams.map((item) => ({
+    ...item,
+    createdAt: new Date(item.createdAt),
+    updatedAt: new Date(item.updatedAt),
+  }));
+  const inTeams = await db
+    .insert(authSchema.team)
+    .values(teamCoreced)
+    .onConflictDoNothing()
+    .returning();
+  console.log(`=== Teams (+${inTeams.length}) ===`);
+  total += teams.length
+  inserted += inTeams.length
 
   // TODO this is just temp to keep seed small for now
   const usersCoreced = users.slice(0,10).map((item) => ({
@@ -255,27 +271,6 @@ if (isProd && process.env.ALLOW_PROD_SEED !== "true") {
   // total += seedData.accounts.length
   // inserted += inAccounts.length
   await client.end();
-
-  // const total =
-  //   randomBookings.length +
-  //   bookingAssignments.length +
-  //   events.length +
-  //   locations.length +
-  //   tickets.length +
-  //   users.length +
-  //   accounts.length +
-  //   organizations.length +
-  //   members.length;
-
-  // const inserted =
-  //   inBooks.length +
-  //   inEvents.length +
-  //   inLocs.length +
-  //   inTixs.length +
-  //   inUsers.length +
-  //   inAccounts.length +
-  //   inOrgs.length +
-  //   inMembers.length;
 
   console.log(
     `🌲 Database seeded successfully. +${inserted} of ${total} items added 🌲`,

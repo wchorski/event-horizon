@@ -22,6 +22,21 @@ const users: UserSeedInsert[] = [
     emailVerified: true,
   },
   {
+    firstName: "test Will",
+    lastName: "Member",
+    middleInitial: null,
+    phone: "+11111111111",
+    email: "wchorski@gmail.com",
+
+    createdAt: "2026-05-01T21:06:36.444Z",
+    updatedAt: "2026-05-01T21:06:36.444Z",
+    id: "01a22f2c-2dee-73cb-ac96-0930577f5012",
+    username: "will_gmail",
+    name: "Will_Member",
+    role: "member",
+    emailVerified: true,
+  },
+  {
     firstName: "Nancy",
     lastName: "Amabile",
     middleInitial: null,

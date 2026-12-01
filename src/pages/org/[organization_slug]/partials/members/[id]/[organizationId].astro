@@ -7,9 +7,8 @@ import { validate } from "@lib/validate";
 import FormMessage from "@components/form/FormMessage.astro";
 import { getMemberJoinedTeams } from "@lib/crud/getMemberTeams";
 import MemberManagementRow from "@components/tables/MemberManagementRow.astro";
-import { eq } from "drizzle-orm";
 import { db } from "@db/db";
-import { User } from "@db/schema";
+
 
 const method = Astro.request.method;
 const headers = Astro.request.headers;
@@ -60,8 +59,9 @@ const allOrgTeams = await auth.api.listOrganizationTeams({
 
 if (!member) return new Response("member not found in db", { status: 401 });
 
-const matchedUser = await db.query.User.findFirst({
-  where: eq(User.id, member.user.id),
+// TODO should i use better-auth api?
+const matchedUser = await db.query.user.findFirst({
+  where: { id: member.user.id },
   columns: {
     id: true,
     emailVerified: true,
@@ -159,11 +159,10 @@ const outcome = await useForm(formData, {
 if (!outcome.ok) Astro.response.status = outcome.state.status ?? 422;
 ---
 
-{
-  outcome.ok ? (
-    <>
-      <div id="edit-member-wrap" hx-swap-oob="innerHTML" />
-      {/* <FormMessage kind="success" message={outcome.state.success}>
+{outcome.ok ? (
+  <>
+    <div id="edit-member-wrap" hx-swap-oob="innerHTML" />
+    {/* <FormMessage kind="success" message={outcome.state.success}>
         <dl class="kv">
           <dd>role</dd>
           <dt>{outcome.data.role}</dt>
@@ -173,23 +172,22 @@ if (!outcome.ok) Astro.response.status = outcome.state.status ?? 422;
           </dt>
         </dl>
       </FormMessage> */}
-      <template>
-        <MemberManagementRow
-          hx-swap-oob={"true"}
-          class="anim--fadein updated"
-          row={outcome.data.row}
-          orgSlug={sessionOrg.slug}
-        />
-      </template>
-    </>
-  ) : (
-    <FormMessage
-      kind="error"
-      message={outcome.state.error}
-      status={outcome.state.status}
-    />
-  )
-}
+    <template>
+      <MemberManagementRow
+        hx-swap-oob={"true"}
+        class="anim--fadein updated"
+        row={outcome.data.row}
+        orgSlug={sessionOrg.slug}
+      />
+    </template>
+  </>
+) : (
+  <FormMessage
+    kind="error"
+    message={outcome.state.error}
+    status={outcome.state.status}
+  />
+)}
 <FieldErrors
   {formId}
   names={Object.keys(validate.member.shape)}

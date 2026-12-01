@@ -1,9 +1,9 @@
 // db/policies.ts
-import { pgPolicy, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { PgPolicy, pgPolicy, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { appUser } from "@db/roles";
 import { myself, isAdmin } from "./sql";
-import { booking } from "./schema";
+import { booking, bookingInvitation } from "./schema";
 
 //! do not make policies for @db/auth-schema types. Better-auth handles it's own
 
@@ -52,7 +52,7 @@ export const locationPolicies = (t: {
   id: AnyPgColumn;
   authorUserId: AnyPgColumn;
   private: AnyPgColumn;
-}) => [
+}): PgPolicy[] => [
   admin("location_admin"),
   pgPolicy("location_read", {
     for: "select",
@@ -65,13 +65,17 @@ export const locationPolicies = (t: {
     using: sql`${t.authorUserId} = ${myself}`,
     withCheck: sql`${t.authorUserId} = ${myself}`,
   }),
-  // TODO allow members to view locations set to under an organization
-  // participants can read a location through a booking, never write it
-  // pgPolicy("location_participant_read", {
-  //   for: "select",
-  //   to: appUser,
-  //   using: sql`app_can_view_location(${t.id})`,
-  // }),
+  pgPolicy("location_invitee_read", {
+    for: "select",
+    to: appUser,
+    using: sql`exists (
+      select 1
+      from ${booking}
+      join ${bookingInvitation} on ${bookingInvitation.bookingId} = ${booking.id}
+      where ${booking.locationId} = ${t.id}
+        and ${bookingInvitation.userId} = ${myself}
+    )`,
+  }),
   notBanned("location_not_banned"),
   emailVerified("location_session_user_is_verified"),
 ];

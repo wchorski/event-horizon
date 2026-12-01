@@ -2,7 +2,7 @@
 // src/pages/org/:organization_slug/partials/integrations/:organizationId
 import type { IntegrationCredentialFormOutput } from "@lib/validate";
 import { validateIntegrationCredentialForm } from "@lib/validate";
-import {  integrationCredential as IntegrationCredential } from "@db/schema";
+import { integrationCredential as IntegrationCredential } from "@db/schema";
 import { db } from "@db/db";
 import { BadRequestError, errorHandlingOnSubmit } from "@lib/errors";
 import type { INTEGRATION_PROVIDERS } from "@db/enums";
@@ -49,10 +49,9 @@ try {
   // const parsed = unflatten(formData) as Omit<EventFormData, "transactionId">;
   //   const parsed = unflatten(formData) as EventFormData;
   const payload = Object.fromEntries(formData.entries());
-  console.log(
-    "=== pages/:organizationSlug/partials/integrations/:organizationId POST ===",
-  );
-  const validated = validateIntegrationCredentialForm.parse(payload) as IntegrationCredentialFormOutput;
+  const validated = validateIntegrationCredentialForm.parse(
+    payload,
+  ) as IntegrationCredentialFormOutput;
 
   const now = new Date();
   const twoYearsOut = new Date(now.setFullYear(now.getFullYear() + 2));
@@ -69,8 +68,6 @@ try {
       provider: IntegrationCredential.provider,
       expiresAt: IntegrationCredential.expiresAt,
     });
-
-  console.log({ created });
 
   result = {
     kind: "success",
@@ -89,22 +86,18 @@ try {
 }
 ---
 
-{
-  result.kind === "success" && (
-    <div class="card callout success">
-      <p>Integration Connected</p>
-      <p title={result.id} style="max-width: 15rem; text-wrap: balance;">
-        {result.provider} has been integrated (expires at {result.expiresAt})
-      </p>
-    </div>
-  )
-}
+{result.kind === "success" && (
+  <div class="card callout success">
+    <p>Integration Connected</p>
+    <p title={result.id} style="max-width: 15rem; text-wrap: balance;">
+      {result.provider} has been integrated (expires at {result.expiresAt})
+    </p>
+  </div>
+)}
 
-{
-  result.kind === "top-error" && (
-    <section role="alert">
-      <p>Unable to create integration.</p>
-      <pre>{result.message}</pre>
-    </section>
-  )
-}
+{result.kind === "top-error" && (
+  <section role="alert">
+    <p>Unable to create integration.</p>
+    <pre>{result.message}</pre>
+  </section>
+)}
